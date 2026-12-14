@@ -108,6 +108,46 @@ BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars, BOOL l
     return TRUE;
 }
 
+
+static void append_smoke_log(const WCHAR *message)
+{
+    WCHAR path[MAX_PATH] = {};
+    DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    WCHAR *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    *(slash + 1) = L'\0';
+    if (wcscat_s(path, MAX_PATH, L"sciter-smoke-test.log") != 0) return;
+    HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL,
+        OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(file, message, (DWORD)(wcslen(message) * sizeof(WCHAR)), &written, NULL);
+    CloseHandle(file);
+}
+
+static UINT SC_CALLBACK sciter_diagnostic_callback(
+    LPSCITER_CALLBACK_NOTIFICATION notification, LPVOID)
+{
+    if (!notification) return 0;
+    if (notification->code == SC_LOAD_DATA) {
+        LPSCN_LOAD_DATA loading = (LPSCN_LOAD_DATA)notification;
+        WCHAR line[768];
+        _snwprintf_s(line, 768, _TRUNCATE, L"SC_LOAD_DATA url=%s\r\n",
+            loading->uri ? loading->uri : L"(null)");
+        append_smoke_log(line);
+    } else if (notification->code == SC_DATA_LOADED) {
+        LPSCN_DATA_LOADED loaded = (LPSCN_DATA_LOADED)notification;
+        WCHAR line[768];
+        _snwprintf_s(line, 768, _TRUNCATE,
+            L"SC_DATA_LOADED status=%u bytes=%u url=%s\r\n",
+            loaded->status, loaded->dataSize,
+            loaded->uri ? loaded->uri : L"(null)");
+        append_smoke_log(line);
+    }
+    return 0;
+}
+
 static LRESULT CALLBACK smoke_parent_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     return DefWindowProcW(hwnd, message, wparam, lparam);
@@ -135,13 +175,25 @@ BOOL KQPS_Sciter_SmokeTest(WCHAR *error, DWORD error_chars)
 
     BOOL ok = KQPS_Sciter_Initialize(parent, error, error_chars, FALSE);
     if (ok) {
-        // Test the same remote-navigation operation used by the real app.
-        // A local HTML page is not sufficient to validate the KQPS wrapper.
+        SciterSetCallback(g_sciter_view, sciter_diagnostic_callback, NULL);
+        append_smoke_log(L"Starting SciterLoadFile for KQPS HTTPS portal.\r\n");
         if (!SciterLoadFile(g_sciter_view, KQPS_PORTAL_URL)) {
             set_error(error, error_chars,
-                L"Sciter created its view but rejected the KQPS HTTPS portal URL during the runtime test.",
+                L"SciterLoadFile immediately rejected the KQPS HTTPS portal URL. The callback log will show whether Sciter began any request.",
                 GetLastError());
             ok = FALSE;
+        } else {
+            append_smoke_log(L"SciterLoadFile accepted the URL; processing messages for 15 seconds.\r\n");
+            DWORD started = GetTickCount();
+            MSG msg;
+            while (GetTickCount() - started < 15000) {
+                while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                Sleep(10);
+            }
+            append_smoke_log(L"Sciter message-pump test finished.\r\n");
         }
     }
     KQPS_Sciter_Close();
