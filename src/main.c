@@ -32,15 +32,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     (void)previous; (void)APP_VERSION;
     if (command_line && _wcsicmp(command_line, L"--self-test") == 0) {
         WCHAR error[512] = L"";
-        if (KQPS_Sciter_SmokeTest(error, (DWORD)(sizeof(error) / sizeof(error[0])))) {
-            OutputDebugStringW(L"KQPS Sciter runtime smoke test passed.\n");
-            return 0;
+        BOOL passed = KQPS_Sciter_SmokeTest(error, (DWORD)(sizeof(error) / sizeof(error[0])));
+        HANDLE log = CreateFileW(L"sciter-smoke-test.log", GENERIC_WRITE, FILE_SHARE_READ,
+            NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (log != INVALID_HANDLE_VALUE) {
+            const WCHAR *result = passed ? L"PASS: Sciter DLL, API, child window and local HTML load succeeded.\r\n"
+                : (error[0] ? error : L"FAIL: Unknown Sciter runtime smoke-test failure.");
+            DWORD bytes = (DWORD)(wcslen(result) * sizeof(WCHAR));
+            DWORD written = 0;
+            WriteFile(log, result, bytes, &written, NULL);
+            CloseHandle(log);
         }
-        OutputDebugStringW(error);
-        OutputDebugStringW(L"\n");
-        MessageBoxW(NULL, error[0] ? error : L"Unknown Sciter runtime smoke-test failure.",
-            L"KQPS runtime test failed", MB_OK | MB_ICONERROR);
-        return 2;
+        return passed ? 0 : 2;
     }
 
     WNDCLASSEXW wc = { 0 };
