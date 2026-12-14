@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <stdio.h>
 #include <wchar.h>
+#include <wininet.h>
 #include <sciter-x-api.h>
 #include "sciter_bridge.h"
 
@@ -153,6 +154,48 @@ static LRESULT CALLBACK smoke_parent_proc(HWND hwnd, UINT message, WPARAM wparam
     return DefWindowProcW(hwnd, message, wparam, lparam);
 }
 
+static void run_wininet_probe(void)
+{
+    HINTERNET session = InternetOpenW(L"KQPS connectivity diagnostic",
+        INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!session) {
+        WCHAR line[256];
+        _snwprintf_s(line, 256, _TRUNCATE,
+            L"WININET InternetOpen failed error=%lu\r\n", GetLastError());
+        append_smoke_log(line);
+        return;
+    }
+
+    HINTERNET request = InternetOpenUrlW(session, KQPS_PORTAL_URL, NULL, 0,
+        INTERNET_FLAG_SECURE | INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE,
+        0);
+    if (!request) {
+        WCHAR line[256];
+        _snwprintf_s(line, 256, _TRUNCATE,
+            L"WININET InternetOpenUrl failed error=%lu\r\n", GetLastError());
+        append_smoke_log(line);
+        InternetCloseHandle(session);
+        return;
+    }
+
+    DWORD status = 0;
+    DWORD status_size = sizeof(status);
+    if (HttpQueryInfoW(request, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER,
+        &status, &status_size, NULL)) {
+        WCHAR line[256];
+        _snwprintf_s(line, 256, _TRUNCATE,
+            L"WININET HTTPS request succeeded HTTP status=%lu\r\n", status);
+        append_smoke_log(line);
+    } else {
+        WCHAR line[256];
+        _snwprintf_s(line, 256, _TRUNCATE,
+            L"WININET HTTPS response status query failed error=%lu\r\n", GetLastError());
+        append_smoke_log(line);
+    }
+    InternetCloseHandle(request);
+    InternetCloseHandle(session);
+}
+
 BOOL KQPS_Sciter_SmokeTest(WCHAR *error, DWORD error_chars)
 {
     static const wchar_t parent_class[] = L"KQPSSmokeTestParent";
@@ -175,6 +218,7 @@ BOOL KQPS_Sciter_SmokeTest(WCHAR *error, DWORD error_chars)
 
     BOOL ok = KQPS_Sciter_Initialize(parent, error, error_chars, FALSE);
     if (ok) {
+        run_wininet_probe();
         SciterSetCallback(g_sciter_view, sciter_diagnostic_callback, NULL);
         append_smoke_log(L"Starting SciterLoadFile for KQPS HTTPS portal.\r\n");
         if (!SciterLoadFile(g_sciter_view, KQPS_PORTAL_URL)) {
