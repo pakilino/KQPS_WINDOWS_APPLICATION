@@ -6,11 +6,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: kqps-windows-sciter-\${{ github.ref }}
+  group: kqps-windows-sciter-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
-    name: Build and package \${{ matrix.platform }}
+    name: Build and package ${{ matrix.platform }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -28,7 +28,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Configure CMake
-        run: cmake -S . -B build -A \${{ matrix.cmake_arch }}
+        run: cmake -S . -B build -A ${{ matrix.cmake_arch }}
       - name: Build release executable and bundle Sciter
         run: cmake --build build --config Release --parallel
       - name: Verify architecture and offline package size
@@ -43,20 +43,20 @@ jobs:
             if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE file: $file" }
             $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
             $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
-            if ($machine -ne [int]\${{ matrix.expected_machine }}) {
+            if ($machine -ne [int]${{ matrix.expected_machine }}) {
               throw "Wrong architecture in $file : $machine"
             }
           }
           $total = (Get-Item $exe).Length + (Get-Item $dll).Length
           Write-Host "Uncompressed offline package size: $total bytes"
           if ($total -gt 20MB) { throw "Offline package exceeds the 20 MB limit" }
-          Compress-Archive -Path $exe, $dll -DestinationPath "\${{ matrix.artifact }}.zip" -CompressionLevel Optimal
-          $zipSize = (Get-Item "\${{ matrix.artifact }}.zip").Length
+          Compress-Archive -Path $exe, $dll -DestinationPath "${{ matrix.artifact }}.zip" -CompressionLevel Optimal
+          $zipSize = (Get-Item "${{ matrix.artifact }}.zip").Length
           Write-Host "ZIP package size: $zipSize bytes"
           ("Uncompressed package: $total bytes" + [Environment]::NewLine + "ZIP package: $zipSize bytes") | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
       - name: Upload offline package
         uses: actions/upload-artifact@v4
         with:
-          name: \${{ matrix.artifact }}
-          path: \${{ matrix.artifact }}.zip
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.zip
           if-no-files-found: error
