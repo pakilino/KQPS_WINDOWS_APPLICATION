@@ -1,7 +1,5 @@
-#define WIN32_LEAN_AND_MEAN
-#define UNICODE
-#define _UNICODE
 #include <windows.h>
+#include <objbase.h>
 #include <wchar.h>
 #include "webview_bridge.h"
 
