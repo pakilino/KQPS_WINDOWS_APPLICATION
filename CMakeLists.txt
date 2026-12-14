@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(KQPS_WINDOWS_APPLICATION VERSION 0.6.0 LANGUAGES C CXX)
+project(KQPS_WINDOWS_APPLICATION VERSION 0.6.0 LANGUAGES C CXX RC)
 
 if(NOT WIN32)
     message(FATAL_ERROR "KQPS Windows Application must be built on Windows.")
