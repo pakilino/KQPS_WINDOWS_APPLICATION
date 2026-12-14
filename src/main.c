@@ -5,16 +5,18 @@
 #include <math.h>
 #include "webview_bridge.h"
 
-#define APP_TITLE L"KQPS"
-#define APP_VERSION L"0.8.1"
+#define APP_TITLE L"KABALE QUALITY PRIMARY SCHOOL MANAGEMENT SYSTEM"
+#define APP_VERSION L"0.8.2"
 #define IDI_KQPS 101
 #define LOADING_TIMER 742
+#define HEADER_HEIGHT 64
 
 static const wchar_t *CLASS_NAME = L"KQPSMainWindow";
 static HWND g_hwnd;
 static wchar_t g_user_data[MAX_PATH];
 static wchar_t g_fixed_runtime[MAX_PATH];
 static unsigned g_spinner_frame;
+static HICON g_header_icon;
 
 static BOOL locate_fixed_runtime(void)
 {
@@ -47,7 +49,7 @@ static void start_webview(void)
             if (swprintf_s(g_user_data, MAX_PATH, L"%ls\\WebView2", parent) >= 0) CreateDirectoryW(g_user_data, NULL);
         }
     }
-    SetTimer(g_hwnd, LOADING_TIMER, 90, NULL);
+    SetTimer(g_hwnd, LOADING_TIMER, 35, NULL);
     HRESULT hr = KQPS_WebView2_Initialize(g_hwnd, g_fixed_runtime, g_user_data[0] ? g_user_data : NULL);
     if (FAILED(hr)) {
         wchar_t message[256];
@@ -60,32 +62,58 @@ static void paint_loading(HWND hwnd)
 {
     PAINTSTRUCT ps;
     HDC dc = BeginPaint(hwnd, &ps);
-    if (KQPS_WebView2_IsPageReady()) { EndPaint(hwnd, &ps); return; }
     RECT client; GetClientRect(hwnd, &client);
-    FillRect(dc, &client, (HBRUSH)(COLOR_WINDOW + 1));
-    int cx = (client.left + client.right) / 2;
-    int cy = (client.top + client.bottom) / 2;
-    const COLORREF colors[8] = { RGB(21,101,192), RGB(30,136,229), RGB(0,150,136), RGB(67,160,71),
-        RGB(251,140,0), RGB(229,57,53), RGB(142,36,170), RGB(21,101,192) };
-    for (int i = 0; i < 8; ++i) {
-        int angle = ((i + (int)g_spinner_frame) % 8);
-        double radians = angle * 0.78539816339;
-        int x = cx + (int)(cos(radians) * 23.0);
-        int y = cy - (int)(sin(radians) * 23.0);
-        HBRUSH brush = CreateSolidBrush(colors[i]);
-        HBRUSH old = (HBRUSH)SelectObject(dc, brush);
-        Ellipse(dc, x - 5, y - 5, x + 5, y + 5);
-        SelectObject(dc, old); DeleteObject(brush);
+
+    RECT header = { client.left, client.top, client.right, client.top + HEADER_HEIGHT };
+    HBRUSH header_brush = CreateSolidBrush(RGB(22, 54, 92));
+    FillRect(dc, &header, header_brush);
+    DeleteObject(header_brush);
+
+    if (g_header_icon) {
+        DrawIconEx(dc, 18, 16, g_header_icon, 32, 32, 0, NULL, DI_NORMAL);
     }
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(70, 70, 70));
-    HFONT font = CreateFontW(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    HFONT old_font = (HFONT)SelectObject(dc, font);
-    const wchar_t *label = L"Connecting to KQPS...";
-    SIZE size; GetTextExtentPoint32W(dc, label, (int)wcslen(label), &size);
-    TextOutW(dc, cx - size.cx / 2, cy + 48, label, (int)wcslen(label));
-    SelectObject(dc, old_font); DeleteObject(font);
+    SetTextColor(dc, RGB(255, 255, 255));
+    HFONT header_font = CreateFontW(19, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+        DEFAULT_PITCH, L"Segoe UI");
+    HFONT previous_font = (HFONT)SelectObject(dc, header_font);
+    RECT title_rect = { 64, 0, client.right - 16, HEADER_HEIGHT };
+    DrawTextW(dc, APP_TITLE, -1, &title_rect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+    SelectObject(dc, previous_font);
+    DeleteObject(header_font);
+
+    if (!KQPS_WebView2_IsPageReady()) {
+        RECT content = { client.left, HEADER_HEIGHT, client.right, client.bottom };
+        FillRect(dc, &content, (HBRUSH)(COLOR_WINDOW + 1));
+        int cx = (client.left + client.right) / 2;
+        int cy = (HEADER_HEIGHT + client.bottom) / 2;
+        const COLORREF colors[8] = {
+            RGB(229, 57, 53), RGB(251, 140, 0), RGB(253, 216, 53), RGB(67, 160, 71),
+            RGB(0, 150, 136), RGB(30, 136, 229), RGB(57, 73, 171), RGB(142, 36, 170)
+        };
+        for (int i = 0; i < 8; ++i) {
+            int position = (i + (int)g_spinner_frame) % 8;
+            double radians = position * 0.78539816339;
+            int x = cx + (int)(cos(radians) * 23.0);
+            int y = cy - (int)(sin(radians) * 23.0);
+            HBRUSH brush = CreateSolidBrush(colors[i]);
+            HBRUSH old_brush = (HBRUSH)SelectObject(dc, brush);
+            Ellipse(dc, x - 5, y - 5, x + 5, y + 5);
+            SelectObject(dc, old_brush);
+            DeleteObject(brush);
+        }
+        SetTextColor(dc, RGB(70, 70, 70));
+        HFONT loading_font = CreateFontW(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+            DEFAULT_PITCH, L"Segoe UI");
+        previous_font = (HFONT)SelectObject(dc, loading_font);
+        const wchar_t *label = L"Connecting to KQPS...";
+        SIZE size; GetTextExtentPoint32W(dc, label, (int)wcslen(label), &size);
+        TextOutW(dc, cx - size.cx / 2, cy + 48, label, (int)wcslen(label));
+        SelectObject(dc, previous_font);
+        DeleteObject(loading_font);
+    }
     EndPaint(hwnd, &ps);
 }
 
@@ -113,6 +141,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
     case WM_DESTROY:
         KillTimer(hwnd, LOADING_TIMER);
         KQPS_WebView2_Close();
+        if (g_header_icon) { DestroyIcon(g_header_icon); g_header_icon = NULL; }
         CoUninitialize();
         PostQuitMessage(0);
         return 0;
@@ -129,7 +158,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     wc.cbSize = sizeof(wc); wc.lpfnWndProc = window_proc; wc.hInstance = instance;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
     wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_KQPS));
-    wc.hIconSm = (HICON)LoadImageW(instance, MAKEINTRESOURCEW(IDI_KQPS), IMAGE_ICON, 16, 16, 0);
+    wc.hIconSm = (HICON)LoadImageW(instance, MAKEINTRESOURCEW(IDI_KQPS), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
+    g_header_icon = (HICON)LoadImageW(instance, MAKEINTRESOURCEW(IDI_KQPS), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR);
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); wc.lpszClassName = CLASS_NAME;
     if (!RegisterClassExW(&wc)) { CoUninitialize(); return 1; }
     HWND hwnd = CreateWindowExW(0, CLASS_NAME, APP_TITLE, WS_OVERLAPPEDWINDOW,
