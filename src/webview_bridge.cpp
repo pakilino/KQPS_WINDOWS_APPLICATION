@@ -14,11 +14,13 @@ static ComPtr<ICoreWebView2> g_webview;
 
 static void show_error(HWND window, HRESULT error)
 {
-    wchar_t message[512];
-    swprintf_s(message, 512,
-        L"KQPS could not start its embedded web view.\n\nError code: 0x%08lX",
+    wchar_t message[768];
+    swprintf_s(message, 768,
+        L"KQPS needs Microsoft Edge WebView2 Runtime to display the school portal.\n\n"
+        L"Install the Microsoft Edge WebView2 Runtime, then reopen KQPS.\n\n"
+        L"Error code: 0x%08lX",
         (unsigned long)error);
-    MessageBoxW(window, message, L"KQPS", MB_OK | MB_ICONERROR);
+    MessageBoxW(window, message, L"KQPS - WebView2 required", MB_OK | MB_ICONERROR);
 }
 
 extern "C" HRESULT KQPS_WebView2_Initialize(HWND window, LPCWSTR runtime_folder, LPCWSTR user_data_folder)
