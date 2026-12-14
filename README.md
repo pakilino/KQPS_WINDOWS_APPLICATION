@@ -1,26 +1,27 @@
 # KQPS Windows Application
 
-KQPS is a native Windows desktop client for Kabale Quality Primary School. The application window and lifecycle are written in C with the Win32 API. A small C++ adapter calls Microsoft's supported WebView2 Win32 API to embed the existing portal.
+KQPS is a lightweight native Windows launcher for Kabale Quality Primary School. The application is written in C using the Windows API.
 
 ## Current implementation
 
-- Native C/Win32 desktop application.
-- Embeds the existing KQPS portal at https://4ebwo9yw.basicdeploy.com/ inside the app window.
+- Native C/Win32 executable.
+- Opens the existing KQPS portal at https://4ebwo9yw.basicdeploy.com/ in the computer's default web browser.
 - Uses the same online sign-in, portal and school data as the web and Android clients.
+- Opens the portal automatically when KQPS starts and provides an Open KQPS Portal button to reopen it.
 - Builds separate x86 (32-bit) and x64 (64-bit) executables.
-- Stores the WebView2 profile in the current Windows user's LocalAppData folder.
+- Does not use WebView2, COM browser controls, a bundled browser, or a separately installed runtime.
 
-## Runtime requirement
+## Compatibility and requirements
 
-Windows 10/11 and the Microsoft Edge WebView2 Runtime are required. The build downloads a pinned WebView2 SDK from NuGet and statically links its small loader. The full browser runtime is not bundled, which keeps the application package smaller. If the runtime is missing, KQPS displays an installation message.
+The launcher uses the Windows ShellExecute API to open the HTTPS portal through the browser already registered as the system default. It requires a configured default web browser and an internet connection to use the online portal. It does not install software or change the default browser.
+
+The executable itself is a small native Windows program. The portal's pages and school data remain online, so the web service must be available.
 
 ## Build
 
-Requirements: Visual Studio 2022 Build Tools (Desktop development with C++ workload) and CMake.
+Requirements for building from source: Visual Studio 2022 Build Tools (Desktop development with C++ workload, including the MSVC C compiler) and CMake. End users do not need these build tools.
 
-```powershell
-cmake -S . -B build -A x64
-cmake --build build --config Release
-```
+    cmake -S . -B build -A x64
+    cmake --build build --config Release
 
-For 32-bit, use `-A Win32`. The executable is written to `build/Release/KQPS.exe`.
+For 32-bit, use -A Win32. The executable is written to build/Release/KQPS.exe.
