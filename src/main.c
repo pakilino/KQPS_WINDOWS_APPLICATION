@@ -2,6 +2,7 @@
 #include <objbase.h>
 #include <wchar.h>
 #include <wctype.h>
+#include <math.h>
 #include "webview_bridge.h"
 
 #define APP_TITLE L"KQPS"
@@ -57,9 +58,9 @@ static void start_webview(void)
 
 static void paint_loading(HWND hwnd)
 {
-    if (KQPS_WebView2_IsPageReady()) return;
     PAINTSTRUCT ps;
     HDC dc = BeginPaint(hwnd, &ps);
+    if (KQPS_WebView2_IsPageReady()) { EndPaint(hwnd, &ps); return; }
     RECT client; GetClientRect(hwnd, &client);
     FillRect(dc, &client, (HBRUSH)(COLOR_WINDOW + 1));
     int cx = (client.left + client.right) / 2;
