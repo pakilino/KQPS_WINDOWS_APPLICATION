@@ -1,42 +1,27 @@
-# KQPS Windows Application
+# KQPS Windows — WebView2 Fixed Version
 
-KQPS is a lightweight native Windows desktop shell written primarily in C. It opens the existing Kabale Quality Primary School portal directly inside its own application window.
+KQPS is a native Windows desktop wrapper for the live school portal.
 
-## User experience
+## Complete offline installation
 
-- Opens the KQPS portal automatically at launch.
-- No browser tabs, address bar, browser toolbar, browser menus, or external browser window.
-- Uses the same online sign-in, portal and school data as the web and Android clients.
-- Uses the Microsoft Edge WebView2 Evergreen Runtime; the runtime is not bundled into the KQPS ZIP.
-- Builds separate 32-bit (x86) and 64-bit (x64) packages.
+This branch builds separate x86 and x64 standalone setup executables. Each setup contains KQPS.exe, the Microsoft Edge WebView2 Fixed Version Runtime 159.0.4402.55 for the matching architecture, and all required runtime files.
 
-## Automatic WebView2 setup
+The installer does not download or install a browser runtime. It copies the bundled runtime into the KQPS application directory and configures the Windows AppContainer read/execute permissions required by modern Fixed Version runtimes.
 
-KQPS checks whether the WebView2 Evergreen Runtime is available before opening the portal.
+The installer itself can be transferred and run without internet access. Using the KQPS portal still requires internet, because the school website is hosted online.
 
-- If the runtime is already installed, KQPS opens normally without an installation step.
-- If it is missing, KQPS downloads Microsoft's small Evergreen Bootstrapper from Microsoft's official link and runs it silently.
-- The bootstrapper installs the shared Evergreen Runtime for the current user where possible; KQPS does not request administrator elevation.
-- KQPS verifies that the runtime is available before opening the portal.
-- If setup cannot complete, KQPS displays a specific error instead of opening an external browser.
+## Package sizes
 
-The bootstrapper is approximately 2 MB. It downloads the actual runtime from Microsoft, so the first-time setup requires an internet connection and can take longer than subsequent launches. The runtime is shared with other WebView2 applications and is not copied into the KQPS package.
+Microsoft documents that Fixed Version runtime binaries are over 250 MB. The complete setup will therefore be hundreds of megabytes, not under the former 20 MB target. The x86 and x64 installers contain different runtime builds.
 
-Microsoft documentation: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+## Runtime maintenance
 
-## Running KQPS
+Fixed Version does not update itself. KQPS releases must periodically update the bundled runtime to include current security fixes. The runtime version and CAB SHA-256 values are pinned in the GitHub Actions workflow.
 
-1. Download the package matching Windows architecture: x86 for 32-bit Windows or x64 for 64-bit Windows.
-2. Extract the ZIP.
-3. Run KQPS.exe.
-4. If WebView2 is missing, allow the one-time setup to complete.
-5. KQPS then opens the live school portal inside its own window.
+## Build
 
-## Build from source
+GitHub Actions builds KQPS for x86 and x64, downloads the pinned Fixed Version CAB, verifies its SHA-256, extracts the runtime, checks for msedgewebview2.exe, and builds a standalone Inno Setup installer containing both the app and runtime.
 
-Requirements: Visual Studio 2022 Build Tools with the MSVC C/C++ toolchain and CMake. End users do not need these tools.
+The app passes the local FixedRuntime folder as WebView2's browserExecutableFolder parameter.
 
-    cmake -S . -B build -A x64
-    cmake --build build --config Release
-
-For 32-bit, use -A Win32. CMake downloads the pinned WebView2 SDK. GitHub Actions creates separate small x86 and x64 ZIP packages; it does not bundle the WebView2 runtime.
+Fixed Version binaries are bundled with KQPS; they are not installed as a machine-wide WebView2 Runtime. The Fixed Runtime folder must remain alongside KQPS.exe under the installation directory.
