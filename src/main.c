@@ -4,18 +4,33 @@
 #define APP_TITLE L"KQPS"
 #define APP_VERSION L"0.7.0"
 static const wchar_t *CLASS_NAME = L"KQPSMainWindow";
+
+static void write_smoke_log(const WCHAR *message)
+{
+    WCHAR path[MAX_PATH] = {};
+    DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    WCHAR *slash = wcsrchr(path, L'\\\\');
+    if (!slash) return;
+    *(slash + 1) = L'\\0';
+    if (wcscat_s(path, MAX_PATH, L"sciter-smoke-test.log") != 0) return;
+    HANDLE file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(file, message, (DWORD)(wcslen(message) * sizeof(WCHAR)), &written, NULL);
+    CloseHandle(file);
+}
+
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message) {
     case WM_CREATE: {
         WCHAR error[512] = L"";
         if (!KQPS_Sciter_Initialize(hwnd, error, (DWORD)(sizeof(error) / sizeof(error[0])), TRUE)) {
-            WCHAR message_text[768] = L"KQPS could not start its embedded Sciter engine.\n\n";
-            if (error[0]) {
-                wcscat_s(message_text, 768, error);
-            } else {
-                wcscat_s(message_text, 768, L"An unknown startup error occurred.");
-            }
+            WCHAR message_text[768] = L"KQPS could not start its embedded Sciter engine.\\n\\n";
+            if (error[0]) wcscat_s(message_text, 768, error);
+            else wcscat_s(message_text, 768, L"An unknown startup error occurred.");
             MessageBoxW(hwnd, message_text, L"KQPS startup error", MB_OK | MB_ICONERROR);
             PostQuitMessage(1);
             return -1;
@@ -27,23 +42,21 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
     }
     return DefWindowProcW(hwnd, message, wparam, lparam);
 }
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, int show_command)
 {
     (void)previous; (void)APP_VERSION;
-    if (command_line && _wcsicmp(command_line, L"--self-test") == 0) {
+    if (wcsstr(GetCommandLineW(), L"--self-test") != NULL ||
+        (command_line && wcsstr(command_line, L"--self-test") != NULL)) {
         WCHAR error[512] = L"";
+        write_smoke_log(L"STARTED: Sciter runtime smoke test\\r\\n");
         BOOL passed = KQPS_Sciter_SmokeTest(error, (DWORD)(sizeof(error) / sizeof(error[0])));
-        HANDLE log = CreateFileW(L"sciter-smoke-test.log", GENERIC_WRITE, FILE_SHARE_READ,
-            NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (log != INVALID_HANDLE_VALUE) {
-            const WCHAR *result = passed ? L"PASS: Sciter DLL, API, child window and local HTML load succeeded.\r\n"
-                : (error[0] ? error : L"FAIL: Unknown Sciter runtime smoke-test failure.");
-            DWORD bytes = (DWORD)(wcslen(result) * sizeof(WCHAR));
-            DWORD written = 0;
-            WriteFile(log, result, bytes, &written, NULL);
-            CloseHandle(log);
+        if (passed) {
+            write_smoke_log(L"PASS: Sciter DLL, API, child window and local HTML load succeeded.\\r\\n");
+            return 0;
         }
-        return passed ? 0 : 2;
+        write_smoke_log(error[0] ? error : L"FAIL: Sciter runtime smoke test returned false without details.\\r\\n");
+        return 2;
     }
 
     WNDCLASSEXW wc = { 0 };
