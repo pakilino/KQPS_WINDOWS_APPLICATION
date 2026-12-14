@@ -41,7 +41,7 @@ target_compile_definitions(kqps_webview PRIVATE WIN32_LEAN_AND_MEAN)
 target_include_directories(kqps_webview PRIVATE "${WEBVIEW2_INCLUDE}" "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(kqps_webview PRIVATE "${WEBVIEW2_LOADER}" ole32 user32)
 
-add_executable(KQPS WIN32 src/main.c)
+add_executable(KQPS WIN32 src/main.c src/kqps.rc)
 target_compile_features(KQPS PRIVATE c_std_11)
 target_compile_definitions(KQPS PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
 target_include_directories(KQPS PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
