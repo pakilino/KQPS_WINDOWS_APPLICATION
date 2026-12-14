@@ -57,6 +57,10 @@ jobs:
           if (!(Test-Path "FixedRuntime/msedgewebview2.exe")) {
             throw "The extracted Fixed Version runtime is incomplete"
           }
+          $signature = Get-AuthenticodeSignature "FixedRuntime/msedgewebview2.exe"
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
+            throw "The bundled WebView2 executable does not have a valid Microsoft signature"
+          }
           Write-Host "Verified WebView2 Fixed Version $version ($arch)"
           Write-Host "Runtime folder size: $((Get-ChildItem FixedRuntime -Recurse -File | Measure-Object Length -Sum).Sum) bytes"
 
@@ -66,7 +70,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item "build/Release/KQPS.exe" "package/KQPS.exe" -Force
           New-Item -ItemType Directory -Force -Path "package/FixedRuntime" | Out-Null
-          Copy-Item "FixedRuntime\\*" "package/FixedRuntime" -Recurse -Force
+          Get-ChildItem "FixedRuntime" -Force | Copy-Item -Destination "package/FixedRuntime" -Recurse -Force
           if (!(Test-Path "package/FixedRuntime/msedgewebview2.exe")) {
             throw "Offline package is missing msedgewebview2.exe"
           }
