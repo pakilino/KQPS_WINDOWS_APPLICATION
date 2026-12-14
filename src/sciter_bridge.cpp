@@ -70,31 +70,13 @@ BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars, BOOL l
     }
     _SAPI(sciter_api);
 
-    const wchar_t *class_name = SciterClassName();
-    if (!class_name || !class_name[0]) {
-        set_error(error, error_chars, L"The Sciter runtime loaded, but did not provide its window class.", 0);
+    if (!sciter_api->SciterCreateWindow) {
+        set_error(error, error_chars,
+            L"The Sciter runtime loaded, but its child-window creation function is unavailable.",
+            0);
         FreeLibrary(g_sciter_module);
         g_sciter_module = NULL;
         return FALSE;
-    }
-
-    HINSTANCE instance = GetModuleHandleW(NULL);
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = SciterProc;
-    wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    wc.lpszClassName = class_name;
-
-    WNDCLASSEXW existing = {};
-    existing.cbSize = sizeof(existing);
-    if (!GetClassInfoExW(instance, class_name, &existing)) {
-        if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            set_error(error, error_chars, L"Sciter could not register its Windows view class.", GetLastError());
-            FreeLibrary(g_sciter_module);
-            g_sciter_module = NULL;
-            return FALSE;
-        }
     }
 
     RECT bounds = {};
@@ -105,13 +87,12 @@ BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars, BOOL l
         return FALSE;
     }
 
-    g_sciter_view = CreateWindowExW(0, class_name, L"",
-        WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
-        0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top,
-        parent, NULL, instance, NULL);
+    // Let Sciter create and initialise its own native child window.
+    g_sciter_view = (HWND)sciter_api->SciterCreateWindow(
+        SW_CHILD, &bounds, NULL, NULL, parent);
 
     if (!g_sciter_view) {
-        set_error(error, error_chars, L"Windows could not create the embedded Sciter view.", GetLastError());
+        set_error(error, error_chars, L"Sciter could not create its embedded child window.", GetLastError());
         FreeLibrary(g_sciter_module);
         g_sciter_module = NULL;
         return FALSE;
