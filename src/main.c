@@ -4,7 +4,6 @@
 #define COBJMACROS
 #define CINTERFACE
 #include <windows.h>
-#include <shlobj.h>
 #include <wchar.h>
 #include <WebView2.h>
 
@@ -138,17 +137,16 @@ static HRESULT STDMETHODCALLTYPE controller_invoke(ICoreWebView2CreateCoreWebVie
 
 static void start_webview(void)
 {
-    PWSTR local_app_data = NULL;
-    HRESULT hr = SHGetKnownFolderPath(&FOLDERID_LocalAppData, KF_FLAG_CREATE, NULL, &local_app_data);
-    if (SUCCEEDED(hr) && local_app_data) {
-        swprintf_s(g_user_data, MAX_PATH, L"%ls\\KQPS\\WebView2", local_app_data);
-        CreateDirectoryW(g_user_data, NULL);
+    wchar_t local_app_data[MAX_PATH] = { 0 };
+    DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", local_app_data, MAX_PATH);
+    if (length > 0 && length < MAX_PATH) {
         wchar_t parent[MAX_PATH];
         swprintf_s(parent, MAX_PATH, L"%ls\\KQPS", local_app_data);
         CreateDirectoryW(parent, NULL);
-        CoTaskMemFree(local_app_data);
+        swprintf_s(g_user_data, MAX_PATH, L"%ls\\WebView2", parent);
+        CreateDirectoryW(g_user_data, NULL);
     }
-    hr = CreateCoreWebView2EnvironmentWithOptions(NULL,
+    HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(NULL,
         g_user_data[0] ? g_user_data : NULL, NULL, &g_env_handler.iface);
     if (FAILED(hr)) show_webview_error(hr);
 }
