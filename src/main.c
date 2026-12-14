@@ -6,16 +6,21 @@ static const wchar_t *CLASS_NAME = L"KQPSMainWindow";
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message) {
-    case WM_CREATE:
-        if (!KQPS_Sciter_Initialize(hwnd)) {
-            MessageBoxW(hwnd,
-                L"KQPS could not start its embedded Sciter engine.\n\n"
-                L"Make sure sciter.dll is beside KQPS.exe and matches this Windows architecture.",
-                L"KQPS startup error", MB_OK | MB_ICONERROR);
+    case WM_CREATE: {
+        WCHAR error[512] = L"";
+        if (!KQPS_Sciter_Initialize(hwnd, error, (DWORD)(sizeof(error) / sizeof(error[0])))) {
+            WCHAR message_text[768] = L"KQPS could not start its embedded Sciter engine.\n\n";
+            if (error[0]) {
+                wcscat_s(message_text, 768, error);
+            } else {
+                wcscat_s(message_text, 768, L"An unknown startup error occurred.");
+            }
+            MessageBoxW(hwnd, message_text, L"KQPS startup error", MB_OK | MB_ICONERROR);
             PostQuitMessage(1);
             return -1;
         }
         return 0;
+    }
     case WM_SIZE: KQPS_Sciter_Resize(hwnd); return 0;
     case WM_DESTROY: KQPS_Sciter_Close(); PostQuitMessage(0); return 0;
     }
