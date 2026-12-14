@@ -32,7 +32,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Configure CMake
+      - name: Install ImageMagick and generate KQPS application icon\n        shell: pwsh\n        run: |\n          choco install imagemagick --yes --no-progress\n          if ($LASTEXITCODE -ne 0) { throw "Could not install ImageMagick" }\n          $magick = Get-Command magick -ErrorAction SilentlyContinue\n          if (!$magick) { $magick = Get-ChildItem "$env:ProgramFiles\\ImageMagick*" -Filter magick.exe -Recurse | Select-Object -First 1 }\n          if (!$magick) { throw "ImageMagick executable was not found" }\n          & $magick.Source -background none "assets/kqps_icon.svg" -define icon:auto-resize=256,128,64,48,32,16 "src/KQPS.ico"\n          if (!(Test-Path "src/KQPS.ico")) { throw "KQPS.ico was not generated" }\n\n      - name: Configure CMake
         run: cmake -S . -B build -A ${{ matrix.cmake_arch }}
 
       - name: Build KQPS
