@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(KQPS_WINDOWS_APPLICATION VERSION 0.4.0 LANGUAGES C CXX)
+project(KQPS_WINDOWS_APPLICATION VERSION 0.6.0 LANGUAGES C CXX)
 
 if(NOT WIN32)
     message(FATAL_ERROR "KQPS Windows Application must be built on Windows.")
@@ -45,7 +45,7 @@ add_executable(KQPS WIN32 src/main.c)
 target_compile_features(KQPS PRIVATE c_std_11)
 target_compile_definitions(KQPS PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
 target_include_directories(KQPS PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(KQPS PRIVATE kqps_webview user32 ole32)
+target_link_libraries(KQPS PRIVATE kqps_webview user32 ole32 urlmon)
 
 if(MSVC)
     target_compile_options(KQPS PRIVATE /W4 /O2 /utf-8)
