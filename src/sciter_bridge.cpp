@@ -50,6 +50,32 @@ BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars)
         return FALSE;
     }
 
+    // Bind Sciter's API table to the exact DLL loaded from beside KQPS.exe.
+    // The SDK's default SAPI() lookup uses LoadLibrary("sciter.dll") and can
+    // otherwise resolve a different copy or terminate the process before our
+    // startup diagnostics can run.
+    SciterAPI_ptr get_sciter_api =
+        reinterpret_cast<SciterAPI_ptr>(GetProcAddress(g_sciter_module, "SciterAPI"));
+    if (!get_sciter_api) {
+        set_error(error, error_chars,
+            L"The Sciter DLL loaded, but its SciterAPI entry point is missing.",
+            GetLastError());
+        FreeLibrary(g_sciter_module);
+        g_sciter_module = NULL;
+        return FALSE;
+    }
+
+    ISciterAPI *sciter_api = get_sciter_api();
+    if (!sciter_api) {
+        set_error(error, error_chars,
+            L"The Sciter DLL returned an invalid API table.",
+            0);
+        FreeLibrary(g_sciter_module);
+        g_sciter_module = NULL;
+        return FALSE;
+    }
+    _SAPI(sciter_api);
+
     const wchar_t *class_name = SciterClassName();
     if (!class_name || !class_name[0]) {
         set_error(error, error_chars, L"The Sciter runtime loaded, but did not provide its window class.", 0);
