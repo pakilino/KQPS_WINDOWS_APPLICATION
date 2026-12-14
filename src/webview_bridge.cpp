@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <wchar.h>
 #include <wrl.h>
 #include <WebView2.h>
 #include "webview_bridge.h"
