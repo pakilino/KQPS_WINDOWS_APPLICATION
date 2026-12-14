@@ -30,7 +30,17 @@ jobs:
       - name: Configure CMake
         run: cmake -S . -B build -A ${{ matrix.cmake_arch }}
       - name: Build release executable and bundle Sciter
-        run: cmake --build build --config Release --parallel
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: KQPS-Sciter-build-log-${{ matrix.platform }}
+          path: build.log
+          if-no-files-found: ignore
       - name: Verify architecture and offline package size
         shell: pwsh
         run: |
