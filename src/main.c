@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <wchar.h>
 #include "sciter_bridge.h"
 #define APP_TITLE L"KQPS"
 #define APP_VERSION L"0.7.0"
@@ -8,7 +9,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
     switch (message) {
     case WM_CREATE: {
         WCHAR error[512] = L"";
-        if (!KQPS_Sciter_Initialize(hwnd, error, (DWORD)(sizeof(error) / sizeof(error[0])))) {
+        if (!KQPS_Sciter_Initialize(hwnd, error, (DWORD)(sizeof(error) / sizeof(error[0])), TRUE)) {
             WCHAR message_text[768] = L"KQPS could not start its embedded Sciter engine.\n\n";
             if (error[0]) {
                 wcscat_s(message_text, 768, error);
@@ -28,7 +29,20 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
 }
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, int show_command)
 {
-    (void)previous; (void)command_line; (void)APP_VERSION;
+    (void)previous; (void)APP_VERSION;
+    if (command_line && _wcsicmp(command_line, L"--self-test") == 0) {
+        WCHAR error[512] = L"";
+        if (KQPS_Sciter_SmokeTest(error, (DWORD)(sizeof(error) / sizeof(error[0])))) {
+            OutputDebugStringW(L"KQPS Sciter runtime smoke test passed.\n");
+            return 0;
+        }
+        OutputDebugStringW(error);
+        OutputDebugStringW(L"\n");
+        MessageBoxW(NULL, error[0] ? error : L"Unknown Sciter runtime smoke-test failure.",
+            L"KQPS runtime test failed", MB_OK | MB_ICONERROR);
+        return 2;
+    }
+
     WNDCLASSEXW wc = { 0 };
     wc.cbSize = sizeof(wc); wc.lpfnWndProc = window_proc; wc.hInstance = instance;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW); wc.hIcon = LoadIconW(NULL, IDI_APPLICATION);
