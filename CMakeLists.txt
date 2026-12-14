@@ -13,7 +13,7 @@ set(SCITER_HEADERS
     sciter-x-api.h sciter-x-types.h sciter-x-def.h sciter-x-dom.h
     sciter-x-request.h sciter-x-msg.h sciter-x-value.h
     sciter-x-behavior.h sciter-x-graphics.h sciter-om.h
-    sciter-om-def.h value.h value.hpp
+    sciter-om-def.h value.h value.hpp aux-slice.h
 )
 
 foreach(header IN LISTS SCITER_HEADERS)
