@@ -34,12 +34,26 @@ jobs:
         run: |
           cmake --build build --config Release --parallel 2>&1 | Tee-Object -FilePath build.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run embedded Sciter runtime smoke test
+        shell: pwsh
+        working-directory: build/Release
+        run: |
+          & .\\KQPS.exe --self-test
+          $testExit = $LASTEXITCODE
+          if (Test-Path sciter-smoke-test.log) {
+            Get-Content sciter-smoke-test.log
+            Copy-Item sciter-smoke-test.log ../../sciter-smoke-test.log -Force
+          }
+          if ($testExit -ne 0) { throw "Sciter runtime smoke test failed with exit code $testExit" }
+          if (!(Test-Path sciter-smoke-test.log)) { throw "Sciter runtime smoke test did not produce its diagnostic log" }
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: KQPS-Sciter-build-log-${{ matrix.platform }}
-          path: build.log
+          path: |
+            build.log
+            sciter-smoke-test.log
           if-no-files-found: ignore
       - name: Verify architecture and offline package size
         shell: pwsh
