@@ -1,0 +1,42 @@
+name: Build KQPS Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kqps-windows-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -S . -B build -A x64
+
+      - name: Build release executable
+        run: cmake --build build --config Release --parallel
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = "build/Release/KQPS.exe"
+          if (!(Test-Path $exe)) { throw "KQPS.exe was not produced" }
+          $item = Get-Item $exe
+          if ($item.Length -le 0) { throw "KQPS.exe is empty" }
+          Write-Host "Built $($item.Name), $($item.Length) bytes"
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: KQPS-Windows-x64
+          path: build/Release/KQPS.exe
+          if-no-files-found: error
