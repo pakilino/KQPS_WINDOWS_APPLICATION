@@ -21,7 +21,7 @@ static void set_error(WCHAR *buffer, DWORD capacity, const WCHAR *stage, DWORD c
         _snwprintf_s(buffer, capacity, _TRUNCATE, L"%s", stage);
 }
 
-BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars)
+BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars, BOOL load_portal)
 {
     if (error && error_chars) error[0] = L'\0';
 
@@ -50,10 +50,6 @@ BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars)
         return FALSE;
     }
 
-    // Bind Sciter's API table to the exact DLL loaded from beside KQPS.exe.
-    // The SDK's default SAPI() lookup uses LoadLibrary("sciter.dll") and can
-    // otherwise resolve a different copy or terminate the process before our
-    // startup diagnostics can run.
     SciterAPI_ptr get_sciter_api =
         reinterpret_cast<SciterAPI_ptr>(GetProcAddress(g_sciter_module, "SciterAPI"));
     if (!get_sciter_api) {
@@ -67,9 +63,7 @@ BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars)
 
     ISciterAPI *sciter_api = get_sciter_api();
     if (!sciter_api) {
-        set_error(error, error_chars,
-            L"The Sciter DLL returned an invalid API table.",
-            0);
+        set_error(error, error_chars, L"The Sciter DLL returned an invalid API table.", 0);
         FreeLibrary(g_sciter_module);
         g_sciter_module = NULL;
         return FALSE;
@@ -123,17 +117,53 @@ BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars)
         return FALSE;
     }
 
-    if (!SciterLoadFile(g_sciter_view, KQPS_PORTAL_URL)) {
+    if (load_portal && !SciterLoadFile(g_sciter_view, KQPS_PORTAL_URL)) {
         set_error(error, error_chars,
             L"The Sciter view started, but SciterLoadFile could not open the KQPS portal URL. Check internet access and try again.",
             0);
-        DestroyWindow(g_sciter_view);
-        g_sciter_view = NULL;
-        FreeLibrary(g_sciter_module);
-        g_sciter_module = NULL;
+        KQPS_Sciter_Close();
         return FALSE;
     }
     return TRUE;
+}
+
+static LRESULT CALLBACK smoke_parent_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    return DefWindowProcW(hwnd, message, wparam, lparam);
+}
+
+BOOL KQPS_Sciter_SmokeTest(WCHAR *error, DWORD error_chars)
+{
+    static const wchar_t parent_class[] = L"KQPSSmokeTestParent";
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = smoke_parent_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.lpszClassName = parent_class;
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        set_error(error, error_chars, L"Smoke test could not register its hidden parent window.", GetLastError());
+        return FALSE;
+    }
+
+    HWND parent = CreateWindowExW(0, parent_class, L"", WS_OVERLAPPED,
+        0, 0, 640, 480, NULL, NULL, wc.hInstance, NULL);
+    if (!parent) {
+        set_error(error, error_chars, L"Smoke test could not create its hidden parent window.", GetLastError());
+        return FALSE;
+    }
+
+    BOOL ok = KQPS_Sciter_Initialize(parent, error, error_chars, FALSE);
+    if (ok) {
+        static const char html[] = "<html><body><h1>KQPS Sciter runtime test passed</h1></body></html>";
+        if (!SciterLoadHtml(g_sciter_view, reinterpret_cast<LPCBYTE>(html),
+                static_cast<UINT>(sizeof(html) - 1), L"file:///kqps-smoke-test.html")) {
+            set_error(error, error_chars, L"Sciter created its view but could not load a local HTML test page.", 0);
+            ok = FALSE;
+        }
+    }
+    KQPS_Sciter_Close();
+    DestroyWindow(parent);
+    return ok;
 }
 
 void KQPS_Sciter_Resize(HWND parent)
