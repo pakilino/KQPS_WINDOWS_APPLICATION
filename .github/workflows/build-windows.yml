@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.platform }}
+    name: Build and package ${{ matrix.platform }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -29,31 +29,47 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Configure CMake
         run: cmake -S . -B build -A ${{ matrix.cmake_arch }}
-
       - name: Build release executable
         run: cmake --build build --config Release --parallel
-
+      - name: Download Microsoft's matching Fixed Version WebView2 runtime
+        shell: pwsh
+        run: |
+          $catalog = Invoke-RestMethod "https://developer.microsoft.com/microsoft-edge/api/webview2"
+          $runtime = $null
+          foreach ($version in $catalog) {
+            $candidate = $version.builds | Where-Object { $_.architecture -eq "${{ matrix.platform }}" } | Select-Object -First 1
+            if ($candidate) { $runtime = $candidate; $runtimeVersion = $version.version; break }
+          }
+          if (!$runtime) { throw "Microsoft catalog has no ${{ matrix.platform }} runtime." }
+          New-Item -ItemType Directory -Force "build/Release/FixedRuntime" | Out-Null
+          $cab = "$env:RUNNER_TEMP/WebView2-${{ matrix.platform }}.cab"
+          Invoke-WebRequest -Uri $runtime.url -OutFile $cab
+          expand.exe $cab -F:* "build/Release/FixedRuntime"
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract WebView2 runtime CAB." }
+          if (!(Test-Path "build/Release/FixedRuntime/msedgewebview2.exe")) { throw "Runtime extraction is incomplete." }
+          Remove-Item $cab -Force
+          "Microsoft WebView2 Fixed Version $runtimeVersion (${{ matrix.platform }})" | Out-File "build/Release/WEBVIEW2-VERSION.txt" -Encoding utf8
       - name: Verify executable architecture
         shell: pwsh
         run: |
           $exe = "build/Release/KQPS.exe"
           if (!(Test-Path $exe)) { throw "KQPS.exe was not produced" }
-          $item = Get-Item $exe
-          if ($item.Length -le 0) { throw "KQPS.exe is empty" }
           $bytes = [IO.File]::ReadAllBytes($exe)
           if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE executable" }
           $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
           $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
           $expected = if ("${{ matrix.platform }}" -eq "x86") { 0x014c } else { 0x8664 }
           if ($machine -ne $expected) { throw "Wrong executable architecture: $machine" }
-          Write-Host "Verified ${{ matrix.platform }} KQPS.exe ($($item.Length) bytes)"
-
-      - name: Upload executable
+          Write-Host "Verified ${{ matrix.platform }} KQPS.exe"
+      - name: Package portable KQPS folder
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build/Release/KQPS.exe","build/Release/FixedRuntime","build/Release/WEBVIEW2-VERSION.txt" -DestinationPath "${{ matrix.artifact }}.zip" -CompressionLevel Fastest
+      - name: Upload portable package
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: build/Release/KQPS.exe
+          path: ${{ matrix.artifact }}.zip
           if-no-files-found: error
