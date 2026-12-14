@@ -15,18 +15,16 @@ static void set_error(WCHAR *buffer, DWORD capacity, const WCHAR *stage, DWORD c
         FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
             NULL, code, 0, detail, (DWORD)(sizeof(detail) / sizeof(detail[0])), NULL);
     }
-    if (detail[0]) {
+    if (detail[0])
         _snwprintf_s(buffer, capacity, _TRUNCATE, L"%s\nWindows error %lu: %s", stage, code, detail);
-    } else {
+    else
         _snwprintf_s(buffer, capacity, _TRUNCATE, L"%s", stage);
-    }
 }
 
-extern "C" BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars)
+BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_chars)
 {
     if (error && error_chars) error[0] = L'\0';
 
-    // Resolve the runtime beside this executable explicitly before calling Sciter APIs.
     WCHAR module_path[MAX_PATH] = {};
     DWORD path_len = GetModuleFileNameW(NULL, module_path, MAX_PATH);
     if (path_len == 0 || path_len >= MAX_PATH) {
@@ -87,8 +85,7 @@ extern "C" BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_ch
         return FALSE;
     }
 
-    g_sciter_view = CreateWindowExW(
-        0, class_name, L"",
+    g_sciter_view = CreateWindowExW(0, class_name, L"",
         WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
         0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top,
         parent, NULL, instance, NULL);
@@ -113,20 +110,17 @@ extern "C" BOOL KQPS_Sciter_Initialize(HWND parent, WCHAR *error, DWORD error_ch
     return TRUE;
 }
 
-extern "C" void KQPS_Sciter_Resize(HWND parent)
+void KQPS_Sciter_Resize(HWND parent)
 {
     if (!g_sciter_view) return;
     RECT bounds = {};
-    if (GetClientRect(parent, &bounds)) {
-        MoveWindow(g_sciter_view, 0, 0,
-            bounds.right - bounds.left, bounds.bottom - bounds.top, TRUE);
-    }
+    if (GetClientRect(parent, &bounds))
+        MoveWindow(g_sciter_view, 0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top, TRUE);
 }
 
-extern "C" void KQPS_Sciter_Close(void)
+void KQPS_Sciter_Close(void)
 {
-    if (g_sciter_view && IsWindow(g_sciter_view))
-        DestroyWindow(g_sciter_view);
+    if (g_sciter_view && IsWindow(g_sciter_view)) DestroyWindow(g_sciter_view);
     g_sciter_view = NULL;
     if (g_sciter_module) {
         FreeLibrary(g_sciter_module);
