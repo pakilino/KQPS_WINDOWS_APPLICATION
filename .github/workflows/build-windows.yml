@@ -1,15 +1,15 @@
-name: Build KQPS Windows — WebView2 Fixed Version
+name: Build lightweight KQPS Windows — System WebView2
 
 on:
   push:
-    branches: [main, fixed-version-webview2]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: kqps-windows-fixed-${{ github.ref }}
+  group: kqps-windows-system-webview2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,12 +22,8 @@ jobs:
         include:
           - platform: x86
             cmake_arch: Win32
-            cab_sha256: 91814e5e5a65a6930a43765ae4b0aa2722c39ec98f73305b2e331a2db656472d
           - platform: x64
             cmake_arch: x64
-            cab_sha256: 959cd7b6a485455e48c4434c8a91d41d35d2f46412ab4c9a75def82320be3fe4
-    env:
-      WEBVIEW2_FIXED_VERSION: 159.0.4402.55
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -63,61 +59,12 @@ jobs:
           $expected = if ("${{ matrix.platform }}" -eq "x86") { 0x014c } else { 0x8664 }
           if ($machine -ne $expected) { throw "Wrong executable architecture: $machine" }
           Write-Host "Verified KQPS executable architecture: ${{ matrix.platform }}"
-      - name: Download and extract Microsoft WebView2 Fixed Version
-        shell: pwsh
-        run: |
-          $version = $env:WEBVIEW2_FIXED_VERSION
-          $arch = "${{ matrix.platform }}"
-          $file = "Microsoft.WebView2.FixedVersionRuntime.$version.$arch.cab"
-          $url = "https://github.com/ciderapp/WebView2-Archives/releases/download/$version/$file"
-          Invoke-WebRequest -Uri $url -OutFile $file
-          $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
-          $expected = "${{ matrix.cab_sha256 }}"
-          if ($actual -ne $expected) {
-            throw "Fixed Version CAB SHA-256 mismatch. Expected $expected, got $actual"
-          }
-          New-Item -ItemType Directory -Force -Path FixedRuntimeExtract | Out-Null
-          & expand.exe $file "-F:*" FixedRuntimeExtract
-          if ($LASTEXITCODE -ne 0) { throw "Could not extract WebView2 Fixed Version CAB" }
-
-          # The CAB contains a version/architecture-named top-level folder.
-          # Find the actual runtime root, then flatten that folder into the
-          # predictable FixedRuntime directory expected by KQPS.exe.
-          $browser = Get-ChildItem -Path FixedRuntimeExtract -Filter "msedgewebview2.exe" -File -Recurse |
-            Select-Object -First 1
-          if (!$browser) {
-            Get-ChildItem FixedRuntimeExtract -Force | Select-Object FullName,Name
-            throw "Could not locate msedgewebview2.exe inside the extracted CAB"
-          }
-          $runtimeSource = $browser.Directory.FullName
-          $signature = Get-AuthenticodeSignature -LiteralPath $browser.FullName
-          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
-            throw "The bundled WebView2 executable does not have a valid Microsoft signature"
-          }
-
-          New-Item -ItemType Directory -Force -Path FixedRuntime | Out-Null
-          Get-ChildItem -LiteralPath $runtimeSource -Force | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination "FixedRuntime" -Recurse -Force
-          }
-          if (!(Test-Path "FixedRuntime/msedgewebview2.exe")) {
-            throw "Runtime normalization failed: msedgewebview2.exe is not at the expected root"
-          }
-          Write-Host "Verified WebView2 Fixed Version $version ($arch)"
-          Write-Host "Runtime root: $runtimeSource"
-          Write-Host "Runtime folder size: $((Get-ChildItem FixedRuntime -Recurse -File | Measure-Object Length -Sum).Sum) bytes"
-
-      - name: Prepare offline installer files
+      - name: Prepare lightweight offline installer files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item "build/Release/KQPS.exe" "package/KQPS.exe" -Force
-          New-Item -ItemType Directory -Force -Path "package/FixedRuntime" | Out-Null
-          Get-ChildItem -Path "FixedRuntime" -Force | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination "package/FixedRuntime" -Recurse -Force
-          }
-          if (!(Test-Path "package/FixedRuntime/msedgewebview2.exe")) {
-            throw "Offline package is missing msedgewebview2.exe"
-          }
+          Write-Host "KQPS application size: $((Get-Item 'package/KQPS.exe').Length) bytes"
 
       - name: Install Inno Setup compiler
         shell: pwsh
@@ -136,7 +83,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
           $setup = "Output/KQPS-Windows-${{ matrix.platform }}-Setup.exe"
           if (!(Test-Path $setup)) { throw "Offline setup executable was not produced" }
-          Write-Host "Complete offline installer size: $((Get-Item $setup).Length) bytes"
+          Write-Host "Lightweight offline installer size: $((Get-Item $setup).Length) bytes"
 
       - name: Upload complete offline installer
         uses: actions/upload-artifact@v4

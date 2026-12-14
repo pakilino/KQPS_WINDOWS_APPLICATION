@@ -1,27 +1,25 @@
-# KQPS Windows — WebView2 Fixed Version
+# KQPS Windows — Lightweight System WebView2
 
-KQPS is a native Windows desktop wrapper for the live school portal.
+KQPS is a small native Windows desktop wrapper for the live school portal.
 
-## Complete offline installation
+## Lightweight offline installation
 
-This branch builds separate x86 and x64 standalone setup executables. Each setup contains KQPS.exe, the Microsoft Edge WebView2 Fixed Version Runtime 159.0.4402.55 for the matching architecture, and all required runtime files.
+The x86 and x64 setup programs contain the KQPS application only. They do not bundle the Chromium browser engine, download a browser during installation, or require an internet connection to install the KQPS files.
 
-The installer does not download or install a browser runtime. It copies the bundled runtime into the KQPS application directory and configures the Windows AppContainer read/execute permissions required by modern Fixed Version runtimes.
+KQPS uses the Microsoft Edge WebView2 Runtime already installed on Windows through the WebView2 system runtime loader. It does not use a browser window, address bar, tabs, or browser controls.
 
-The installer itself can be transferred and run without internet access. Using the KQPS portal still requires internet, because the school website is hosted online.
+## WebView2 Runtime requirement
 
-## Package sizes
+The Microsoft Edge WebView2 Runtime must already be installed on the computer. It is commonly installed alongside Microsoft Edge and other Windows applications, but it is not guaranteed to be present on every Windows installation.
 
-Microsoft documents that Fixed Version runtime binaries are over 250 MB. The complete setup will therefore be hundreds of megabytes, not under the former 20 MB target. The x86 and x64 installers contain different runtime builds.
+If it is missing, KQPS displays a clear startup message. Install the Microsoft Edge WebView2 Runtime separately, then reopen KQPS. The KQPS setup itself remains fully offline and does not download the runtime.
 
-## Runtime maintenance
+## Internet requirement
 
-Fixed Version does not update itself. KQPS releases must periodically update the bundled runtime to include current security fixes. The runtime version and CAB SHA-256 values are pinned in the GitHub Actions workflow.
+Installing KQPS is offline. Opening the school portal still requires an internet connection because the KQPS website is hosted online.
 
 ## Build
 
-GitHub Actions builds KQPS for x86 and x64, downloads the pinned Fixed Version CAB, verifies its SHA-256, extracts the runtime, checks for msedgewebview2.exe, and builds a standalone Inno Setup installer containing both the app and runtime.
+GitHub Actions builds separate x86 and x64 native applications and lightweight Inno Setup installers. The WebView2 SDK is used only at build time; it is not copied into the installer as a browser runtime.
 
-The app passes the local FixedRuntime folder as WebView2's browserExecutableFolder parameter.
-
-Fixed Version binaries are bundled with KQPS; they are not installed as a machine-wide WebView2 Runtime. The Fixed Runtime folder must remain alongside KQPS.exe under the installation directory.
+KQPS calls CreateCoreWebView2EnvironmentWithOptions with a null browserExecutableFolder so WebView2 locates the installed system runtime.

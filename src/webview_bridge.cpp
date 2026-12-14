@@ -34,7 +34,7 @@ extern "C" BOOL KQPS_WebView2_IsPageReady(void) { return g_page_ready ? TRUE : F
 static void show_error(HWND window, HRESULT error)
 {
     wchar_t message[768];
-    swprintf_s(message, 768, L"KQPS could not create its embedded web view.\n\nWebView2 startup error: 0x%08lX",
+    swprintf_s(message, 768, L"KQPS could not start the Windows WebView2 Runtime.\n\nMake sure Microsoft Edge WebView2 Runtime is installed on this PC, then reopen KQPS.\n\nStartup error: 0x%08lX",
         (unsigned long)error);
     MessageBoxW(window, message, L"KQPS startup error", MB_OK | MB_ICONERROR);
 }
