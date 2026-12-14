@@ -1,54 +1,70 @@
 cmake_minimum_required(VERSION 3.20)
-project(KQPS_WINDOWS_APPLICATION VERSION 0.6.0 LANGUAGES C CXX)
+project(KQPS_WINDOWS_APPLICATION VERSION 0.7.0 LANGUAGES C CXX)
 
 if(NOT WIN32)
     message(FATAL_ERROR "KQPS Windows Application must be built on Windows.")
 endif()
 
-set(WEBVIEW2_VERSION "1.0.2903.40")
-set(WEBVIEW2_PACKAGE "${CMAKE_BINARY_DIR}/webview2")
-set(WEBVIEW2_NUPKG "${CMAKE_BINARY_DIR}/webview2.nupkg")
+set(SCITER_SDK_COMMIT "f33df075d9eb2f8d252cb88f1b2c8096e56197ed")
+set(SCITER_INCLUDE_DIR "\${CMAKE_BINARY_DIR}/sciter-sdk/include")
+file(MAKE_DIRECTORY "\${SCITER_INCLUDE_DIR}")
 
-if(NOT EXISTS "${WEBVIEW2_PACKAGE}/build/native/include/WebView2.h")
-    file(DOWNLOAD
-        "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/${WEBVIEW2_VERSION}"
-        "${WEBVIEW2_NUPKG}"
-        TLS_VERIFY ON
-        STATUS WEBVIEW2_DOWNLOAD_STATUS)
-    list(GET WEBVIEW2_DOWNLOAD_STATUS 0 WEBVIEW2_DOWNLOAD_CODE)
-    if(NOT WEBVIEW2_DOWNLOAD_CODE EQUAL 0)
-        message(FATAL_ERROR "Could not download the pinned Microsoft WebView2 SDK: ${WEBVIEW2_DOWNLOAD_STATUS}")
+set(SCITER_HEADERS
+    sciter-x-api.h sciter-x-types.h sciter-x-def.h sciter-x-dom.h
+    sciter-x-request.h sciter-x-msg.h sciter-x-value.h
+    sciter-x-behavior.h sciter-x-graphics.h sciter-om.h
+    sciter-om-def.h value.h
+)
+
+foreach(header IN LISTS SCITER_HEADERS)
+    set(header_path "\${SCITER_INCLUDE_DIR}/\${header}")
+    if(NOT EXISTS "\${header_path}")
+        file(DOWNLOAD
+            "https://raw.githubusercontent.com/c-smile/sciter-sdk/\${SCITER_SDK_COMMIT}/include/\${header}"
+            "\${header_path}" TLS_VERIFY ON STATUS download_status)
+        list(GET download_status 0 download_code)
+        if(NOT download_code EQUAL 0)
+            message(FATAL_ERROR "Could not download Sciter SDK header \${header}: \${download_status}")
+        endif()
     endif()
-    file(MAKE_DIRECTORY "${WEBVIEW2_PACKAGE}")
-    file(ARCHIVE_EXTRACT INPUT "${WEBVIEW2_NUPKG}" DESTINATION "${WEBVIEW2_PACKAGE}")
-endif()
+endforeach()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(WEBVIEW2_ARCH "x64")
+    set(SCITER_ARCH "x64")
 else()
-    set(WEBVIEW2_ARCH "x86")
+    set(SCITER_ARCH "x32")
 endif()
 
-set(WEBVIEW2_INCLUDE "${WEBVIEW2_PACKAGE}/build/native/include")
-set(WEBVIEW2_LOADER "${WEBVIEW2_PACKAGE}/build/native/${WEBVIEW2_ARCH}/WebView2LoaderStatic.lib")
-if(NOT EXISTS "${WEBVIEW2_INCLUDE}/WebView2.h" OR NOT EXISTS "${WEBVIEW2_LOADER}")
-    message(FATAL_ERROR "WebView2 SDK files for ${WEBVIEW2_ARCH} were not found.")
+set(SCITER_DLL "\${CMAKE_BINARY_DIR}/sciter.dll")
+if(NOT EXISTS "\${SCITER_DLL}")
+    file(DOWNLOAD
+        "https://raw.githubusercontent.com/c-smile/sciter-sdk/\${SCITER_SDK_COMMIT}/bin.win/\${SCITER_ARCH}/sciter.dll"
+        "\${SCITER_DLL}" TLS_VERIFY ON STATUS sciter_download_status)
+    list(GET sciter_download_status 0 sciter_download_code)
+    if(NOT sciter_download_code EQUAL 0)
+        message(FATAL_ERROR "Could not download Sciter runtime: \${sciter_download_status}")
+    endif()
 endif()
 
-add_library(kqps_webview STATIC src/webview_bridge.cpp)
-target_compile_features(kqps_webview PRIVATE cxx_std_14)
-target_compile_definitions(kqps_webview PRIVATE WIN32_LEAN_AND_MEAN)
-target_include_directories(kqps_webview PRIVATE "${WEBVIEW2_INCLUDE}" "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(kqps_webview PRIVATE "${WEBVIEW2_LOADER}" ole32 user32)
+add_library(kqps_sciter STATIC src/sciter_bridge.cpp)
+target_compile_features(kqps_sciter PRIVATE cxx_std_14)
+target_compile_definitions(kqps_sciter PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
+target_include_directories(kqps_sciter PRIVATE "\${SCITER_INCLUDE_DIR}" "\${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(kqps_sciter PRIVATE user32 gdi32)
 
 add_executable(KQPS WIN32 src/main.c)
 target_compile_features(KQPS PRIVATE c_std_11)
 target_compile_definitions(KQPS PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
-target_include_directories(KQPS PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(KQPS PRIVATE kqps_webview user32 ole32 urlmon)
+target_include_directories(KQPS PRIVATE "\${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(KQPS PRIVATE kqps_sciter user32)
 
 if(MSVC)
     target_compile_options(KQPS PRIVATE /W4 /O2 /utf-8)
-    target_compile_options(kqps_webview PRIVATE /W4 /O2 /utf-8)
+    target_compile_options(kqps_sciter PRIVATE /W4 /O2 /utf-8)
     target_link_options(KQPS PRIVATE /SUBSYSTEM:WINDOWS)
 endif()
+
+add_custom_command(TARGET KQPS POST_BUILD
+    COMMAND \${CMAKE_COMMAND} -E copy_if_different
+        "\${SCITER_DLL}" "$<TARGET_FILE_DIR:KQPS>/sciter.dll"
+    COMMENT "Bundling the matching Sciter engine")
