@@ -1,20 +1,16 @@
-name: Build KQPS Windows
-
+name: Build KQPS Windows (Sciter experiment)
 on:
   push:
-    branches: [main]
+    branches: [main, experiment/sciter-embedded-engine]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
-  group: kqps-windows-build
+  group: kqps-windows-sciter-\${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   build:
-    name: Build and package ${{ matrix.platform }}
+    name: Build and package \${{ matrix.platform }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -22,36 +18,45 @@ jobs:
         include:
           - platform: x86
             cmake_arch: Win32
-            artifact: KQPS-Windows-x86
+            artifact: KQPS-Sciter-x86
+            expected_machine: 0x014c
           - platform: x64
             cmake_arch: x64
-            artifact: KQPS-Windows-x64
+            artifact: KQPS-Sciter-x64
+            expected_machine: 0x8664
     steps:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Configure CMake
-        run: cmake -S . -B build -A ${{ matrix.cmake_arch }}
-      - name: Build release executable
+        run: cmake -S . -B build -A \${{ matrix.cmake_arch }}
+      - name: Build release executable and bundle Sciter
         run: cmake --build build --config Release --parallel
-      - name: Verify executable architecture
+      - name: Verify architecture and offline package size
         shell: pwsh
         run: |
           $exe = "build/Release/KQPS.exe"
+          $dll = "build/Release/sciter.dll"
           if (!(Test-Path $exe)) { throw "KQPS.exe was not produced" }
-          $bytes = [IO.File]::ReadAllBytes($exe)
-          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE executable" }
-          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
-          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
-          $expected = if ("${{ matrix.platform }}" -eq "x86") { 0x014c } else { 0x8664 }
-          if ($machine -ne $expected) { throw "Wrong executable architecture: $machine" }
-          Write-Host "Verified ${{ matrix.platform }} KQPS.exe"
-      - name: Package lightweight application
-        shell: pwsh
-        run: |
-          Compress-Archive -Path "build/Release/KQPS.exe" -DestinationPath "${{ matrix.artifact }}.zip" -CompressionLevel Optimal
-      - name: Upload application package
+          if (!(Test-Path $dll)) { throw "Bundled sciter.dll was not produced" }
+          foreach ($file in @($exe, $dll)) {
+            $bytes = [IO.File]::ReadAllBytes($file)
+            if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE file: $file" }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne [int]\${{ matrix.expected_machine }}) {
+              throw "Wrong architecture in $file : $machine"
+            }
+          }
+          $total = (Get-Item $exe).Length + (Get-Item $dll).Length
+          Write-Host "Uncompressed offline package size: $total bytes"
+          if ($total -gt 20MB) { throw "Offline package exceeds the 20 MB limit" }
+          Compress-Archive -Path $exe, $dll -DestinationPath "\${{ matrix.artifact }}.zip" -CompressionLevel Optimal
+          $zipSize = (Get-Item "\${{ matrix.artifact }}.zip").Length
+          Write-Host "ZIP package size: $zipSize bytes"
+          ("Uncompressed package: $total bytes" + [Environment]::NewLine + "ZIP package: $zipSize bytes") | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - name: Upload offline package
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}.zip
+          name: \${{ matrix.artifact }}
+          path: \${{ matrix.artifact }}.zip
           if-no-files-found: error
