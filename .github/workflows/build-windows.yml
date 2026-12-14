@@ -60,13 +60,15 @@ jobs:
           $total = (Get-Item $exe).Length + (Get-Item $dll).Length
           Write-Host "Uncompressed offline package size: $total bytes"
           if ($total -gt 20MB) { throw "Offline package exceeds the 20 MB limit" }
-          Compress-Archive -Path $exe, $dll -DestinationPath "${{ matrix.artifact }}.zip" -CompressionLevel Optimal
-          $zipSize = (Get-Item "${{ matrix.artifact }}.zip").Length
-          Write-Host "ZIP package size: $zipSize bytes"
-          ("Uncompressed package: $total bytes" + [Environment]::NewLine + "ZIP package: $zipSize bytes") | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item $exe package/KQPS.exe -Force
+          Copy-Item $dll package/sciter.dll -Force
+          $zipSize = (Get-ChildItem package -File | Measure-Object -Property Length -Sum).Sum
+          Write-Host "Package payload size: $zipSize bytes"
+          ("Uncompressed package: $total bytes" + [Environment]::NewLine + "Package payload: $zipSize bytes") | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
       - name: Upload offline package
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}.zip
+          path: package/*
           if-no-files-found: error
