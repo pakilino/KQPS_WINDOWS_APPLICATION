@@ -135,10 +135,12 @@ BOOL KQPS_Sciter_SmokeTest(WCHAR *error, DWORD error_chars)
 
     BOOL ok = KQPS_Sciter_Initialize(parent, error, error_chars, FALSE);
     if (ok) {
-        static const char html[] = "<html><body><h1>KQPS Sciter runtime test passed</h1></body></html>";
-        if (!SciterLoadHtml(g_sciter_view, reinterpret_cast<LPCBYTE>(html),
-                static_cast<UINT>(sizeof(html) - 1), L"file:///kqps-smoke-test.html")) {
-            set_error(error, error_chars, L"Sciter created its view but could not load a local HTML test page.", 0);
+        // Test the same remote-navigation operation used by the real app.
+        // A local HTML page is not sufficient to validate the KQPS wrapper.
+        if (!SciterLoadFile(g_sciter_view, KQPS_PORTAL_URL)) {
+            set_error(error, error_chars,
+                L"Sciter created its view but rejected the KQPS HTTPS portal URL during the runtime test.",
+                GetLastError());
             ok = FALSE;
         }
     }
