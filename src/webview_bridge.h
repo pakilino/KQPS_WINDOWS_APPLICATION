@@ -1,0 +1,18 @@
+#ifndef KQPS_WEBVIEW_BRIDGE_H
+#define KQPS_WEBVIEW_BRIDGE_H
+
+#include <windows.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+HRESULT KQPS_WebView2_Initialize(HWND window, LPCWSTR user_data_folder);
+void KQPS_WebView2_Resize(HWND window);
+void KQPS_WebView2_Close(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
