@@ -70,7 +70,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item "build/Release/KQPS.exe" "package/KQPS.exe" -Force
           New-Item -ItemType Directory -Force -Path "package/FixedRuntime" | Out-Null
-          Get-ChildItem "FixedRuntime" -Force | Copy-Item -Destination "package/FixedRuntime" -Recurse -Force
+          Get-ChildItem -Path "FixedRuntime" -Force | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination "package/FixedRuntime" -Recurse -Force
+          }
           if (!(Test-Path "package/FixedRuntime/msedgewebview2.exe")) {
             throw "Offline package is missing msedgewebview2.exe"
           }
