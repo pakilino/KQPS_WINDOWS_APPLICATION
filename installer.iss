@@ -1,5 +1,5 @@
 #define AppName "KQPS"
-#define AppVersion "0.8.0"
+#define AppVersion "0.8.1"
 #define AppPublisher "EDITEK SOLUTIONS"
 #define BuildArch GetEnv("KQPS_ARCH")
 
@@ -15,6 +15,7 @@ OutputBaseFilename=KQPS-Windows-{#BuildArch}-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=src\\KQPS.ico
 PrivilegesRequired=admin
 UninstallDisplayName=KQPS
 
