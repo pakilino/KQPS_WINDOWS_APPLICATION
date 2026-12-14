@@ -16,6 +16,7 @@ static ComPtr<ICoreWebView2> g_webview;
 static HWND g_window;
 static bool g_page_ready = false;
 static bool g_check_pending = false;
+static EventRegistrationToken g_navigation_token = {};
 
 static void set_page_ready(bool ready)
 {
@@ -110,7 +111,7 @@ extern "C" HRESULT KQPS_WebView2_Initialize(HWND window, LPCWSTR runtime_folder,
                                         if (!success) schedule_retry();
                                         else inspect_loaded_page();
                                         return S_OK;
-                                    }).Get(), nullptr);
+                                    }).Get(), &g_navigation_token);
                             navigate_to_portal();
                             return S_OK;
                         }).Get());
