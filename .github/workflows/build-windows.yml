@@ -63,17 +63,34 @@ jobs:
           if ($actual -ne $expected) {
             throw "Fixed Version CAB SHA-256 mismatch. Expected $expected, got $actual"
           }
-          New-Item -ItemType Directory -Force -Path FixedRuntime | Out-Null
-          & expand.exe $file "-F:*" FixedRuntime
+          New-Item -ItemType Directory -Force -Path FixedRuntimeExtract | Out-Null
+          & expand.exe $file "-F:*" FixedRuntimeExtract
           if ($LASTEXITCODE -ne 0) { throw "Could not extract WebView2 Fixed Version CAB" }
-          if (!(Test-Path "FixedRuntime/msedgewebview2.exe")) {
-            throw "The extracted Fixed Version runtime is incomplete"
+
+          # The CAB contains a version/architecture-named top-level folder.
+          # Find the actual runtime root, then flatten that folder into the
+          # predictable FixedRuntime directory expected by KQPS.exe.
+          $browser = Get-ChildItem -Path FixedRuntimeExtract -Filter "msedgewebview2.exe" -File -Recurse |
+            Select-Object -First 1
+          if (!$browser) {
+            Get-ChildItem FixedRuntimeExtract -Force | Select-Object FullName,Name
+            throw "Could not locate msedgewebview2.exe inside the extracted CAB"
           }
-          $signature = Get-AuthenticodeSignature "FixedRuntime/msedgewebview2.exe"
+          $runtimeSource = $browser.Directory.FullName
+          $signature = Get-AuthenticodeSignature -LiteralPath $browser.FullName
           if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
             throw "The bundled WebView2 executable does not have a valid Microsoft signature"
           }
+
+          New-Item -ItemType Directory -Force -Path FixedRuntime | Out-Null
+          Get-ChildItem -LiteralPath $runtimeSource -Force | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination "FixedRuntime" -Recurse -Force
+          }
+          if (!(Test-Path "FixedRuntime/msedgewebview2.exe")) {
+            throw "Runtime normalization failed: msedgewebview2.exe is not at the expected root"
+          }
           Write-Host "Verified WebView2 Fixed Version $version ($arch)"
+          Write-Host "Runtime root: $runtimeSource"
           Write-Host "Runtime folder size: $((Get-ChildItem FixedRuntime -Recurse -File | Measure-Object Length -Sum).Sum) bytes"
 
       - name: Prepare offline installer files
