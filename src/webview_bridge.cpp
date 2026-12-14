@@ -10,6 +10,7 @@ using Microsoft::WRL::ComPtr;
 
 static const wchar_t *KQPS_URL = L"https://4ebwo9yw.basicdeploy.com/";
 static const UINT_PTR RETRY_TIMER = 741;
+static const int HEADER_HEIGHT = 64;
 static ComPtr<ICoreWebView2Environment> g_environment;
 static ComPtr<ICoreWebView2Controller> g_controller;
 static ComPtr<ICoreWebView2> g_webview;
@@ -101,6 +102,7 @@ extern "C" HRESULT KQPS_WebView2_Initialize(HWND window, LPCWSTR runtime_folder,
                             HRESULT hr = g_controller->get_CoreWebView2(&g_webview);
                             if (FAILED(hr) || !g_webview) { show_error(window, FAILED(hr) ? hr : E_FAIL); return S_OK; }
                             RECT bounds; GetClientRect(window, &bounds);
+                            bounds.top += HEADER_HEIGHT;
                             g_controller->put_Bounds(bounds);
                             g_controller->put_IsVisible(FALSE);
                             g_webview->add_NavigationCompleted(
@@ -120,7 +122,7 @@ extern "C" HRESULT KQPS_WebView2_Initialize(HWND window, LPCWSTR runtime_folder,
 
 extern "C" void KQPS_WebView2_Resize(HWND window)
 {
-    if (g_controller) { RECT bounds; GetClientRect(window, &bounds); g_controller->put_Bounds(bounds); }
+    if (g_controller) { RECT bounds; GetClientRect(window, &bounds); bounds.top += HEADER_HEIGHT; g_controller->put_Bounds(bounds); }
 }
 
 extern "C" void KQPS_WebView2_Close(void)
