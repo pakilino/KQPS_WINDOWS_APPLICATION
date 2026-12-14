@@ -1,5 +1,5 @@
 #define AppName "KQPS"
-#define AppVersion "0.8.1"
+#define AppVersion "0.8.2"
 #define AppPublisher "EDITEK SOLUTIONS"
 #define BuildArch GetEnv("KQPS_ARCH")
 
