@@ -26,9 +26,13 @@ static void start_webview(void)
     HRESULT hr = KQPS_WebView2_Initialize(
         g_hwnd, NULL, g_user_data[0] ? g_user_data : NULL);
     if (FAILED(hr)) {
-        MessageBoxW(g_hwnd,
-            L"KQPS could not start its embedded web view. Please try again.",
-            L"KQPS", MB_OK | MB_ICONERROR);
+        wchar_t message[256];
+        swprintf_s(message, 256,
+            L"KQPS could not start its embedded web view.\n\n"
+            L"WebView2 initialization failed immediately.\n"
+            L"Error code: 0x%08lX",
+            (unsigned long)hr);
+        MessageBoxW(g_hwnd, message, L"KQPS startup error", MB_OK | MB_ICONERROR);
     }
 }
 
