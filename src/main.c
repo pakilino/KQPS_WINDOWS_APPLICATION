@@ -69,7 +69,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         FillRect(dc, &footer, footer_brush);
         DeleteObject(footer_brush);
         wchar_t footer_text[160];
-        swprintf_s(footer_text, _countof(footer_text), L"Version: %ls  |  Developed by EDITEK SOLUTIONS", APP_VERSION);
+        swprintf_s(footer_text, sizeof(footer_text) / sizeof(footer_text[0]), L"Version: %ls  |  Developed by EDITEK SOLUTIONS", APP_VERSION);
         draw_text(hwnd, dc, footer_text, 24, client.bottom - 38, g_font, RGB(90, 101, 116));
 
         EndPaint(hwnd, &ps);
