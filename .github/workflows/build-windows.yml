@@ -14,29 +14,46 @@ concurrency:
 
 jobs:
   build:
+    name: Build ${{ matrix.platform }}
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x86
+            cmake_arch: Win32
+            artifact: KQPS-Windows-x86
+          - platform: x64
+            cmake_arch: x64
+            artifact: KQPS-Windows-x64
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
       - name: Configure CMake
-        run: cmake -S . -B build -A x64
+        run: cmake -S . -B build -A ${{ matrix.cmake_arch }}
 
       - name: Build release executable
         run: cmake --build build --config Release --parallel
 
-      - name: Verify executable
+      - name: Verify executable architecture
         shell: pwsh
         run: |
           $exe = "build/Release/KQPS.exe"
           if (!(Test-Path $exe)) { throw "KQPS.exe was not produced" }
           $item = Get-Item $exe
           if ($item.Length -le 0) { throw "KQPS.exe is empty" }
-          Write-Host "Built $($item.Name), $($item.Length) bytes"
+          $bytes = [IO.File]::ReadAllBytes($exe)
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE executable" }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          $expected = if ("${{ matrix.platform }}" -eq "x86") { 0x014c } else { 0x8664 }
+          if ($machine -ne $expected) { throw "Wrong executable architecture: $machine" }
+          Write-Host "Verified ${{ matrix.platform }} KQPS.exe ($($item.Length) bytes)"
 
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
-          name: KQPS-Windows-x64
+          name: ${{ matrix.artifact }}
           path: build/Release/KQPS.exe
           if-no-files-found: error
