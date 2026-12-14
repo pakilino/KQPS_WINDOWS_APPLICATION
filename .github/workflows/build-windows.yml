@@ -38,14 +38,15 @@ jobs:
         shell: pwsh
         working-directory: build/Release
         run: |
-          & .\\KQPS.exe --self-test
-          $testExit = $LASTEXITCODE
+          $process = Start-Process -FilePath ".\\KQPS.exe" -ArgumentList "--self-test" -Wait -PassThru
+          $testExit = $process.ExitCode
           if (Test-Path sciter-smoke-test.log) {
             Get-Content sciter-smoke-test.log
             Copy-Item sciter-smoke-test.log ../../sciter-smoke-test.log -Force
+          } else {
+            throw "Sciter runtime smoke test did not create its diagnostic log (process exit: $testExit)"
           }
           if ($testExit -ne 0) { throw "Sciter runtime smoke test failed with exit code $testExit" }
-          if (!(Test-Path sciter-smoke-test.log)) { throw "Sciter runtime smoke test did not produce its diagnostic log" }
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
