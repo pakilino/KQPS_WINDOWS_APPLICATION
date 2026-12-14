@@ -10,7 +10,7 @@ static void write_smoke_log(const WCHAR *message)
     WCHAR path[MAX_PATH] = {};
     DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;
-    WCHAR *slash = wcsrchr(path, L'\\\\');
+    WCHAR *slash = wcsrchr(path, L'\\');
     if (!slash) return;
     *(slash + 1) = L'\\0';
     if (wcscat_s(path, MAX_PATH, L"sciter-smoke-test.log") != 0) return;
