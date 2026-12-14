@@ -38,6 +38,18 @@ jobs:
       - name: Build KQPS
         run: cmake --build build --config Release --parallel
 
+      - name: Verify KQPS executable architecture
+        shell: pwsh
+        run: |
+          $exe = "build/Release/KQPS.exe"
+          if (!(Test-Path $exe)) { throw "KQPS.exe was not produced" }
+          $bytes = [IO.File]::ReadAllBytes($exe)
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE executable" }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          $expected = if ("${{ matrix.platform }}" -eq "x86") { 0x014c } else { 0x8664 }
+          if ($machine -ne $expected) { throw "Wrong executable architecture: $machine" }
+          Write-Host "Verified KQPS executable architecture: ${{ matrix.platform }}"
       - name: Download and extract Microsoft WebView2 Fixed Version
         shell: pwsh
         run: |
