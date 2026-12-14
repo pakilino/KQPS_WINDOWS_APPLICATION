@@ -12,7 +12,7 @@ static void write_smoke_log(const WCHAR *message)
     if (!n || n >= MAX_PATH) return;
     WCHAR *slash = wcsrchr(path, L'\\');
     if (!slash) return;
-    *(slash + 1) = L'\\0';
+    *(slash + 1) = L'\0';
     if (wcscat_s(path, MAX_PATH, L"sciter-smoke-test.log") != 0) return;
     HANDLE file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL,
         CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
