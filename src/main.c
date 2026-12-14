@@ -1,21 +1,56 @@
 #include <windows.h>
-#include <shellapi.h>
+#include <objbase.h>
+#include <wchar.h>
+#include "webview_bridge.h"
 
 #define APP_TITLE L"KQPS"
-#define APP_VERSION L"0.3.0"
-#define PORTAL_URL L"https://4ebwo9yw.basicdeploy.com/"
-#define ID_OPEN_PORTAL 1001
+#define APP_VERSION L"0.4.0"
 
 static const wchar_t *CLASS_NAME = L"KQPSMainWindow";
+static HWND g_hwnd;
+static wchar_t g_user_data[MAX_PATH];
+static wchar_t g_runtime_path[MAX_PATH];
 
-static void open_portal(HWND owner)
+static BOOL build_runtime_path(void)
 {
-    HINSTANCE result = ShellExecuteW(
-        owner, L"open", PORTAL_URL, NULL, NULL, SW_SHOWNORMAL);
+    wchar_t exe_path[MAX_PATH];
+    DWORD length = GetModuleFileNameW(NULL, exe_path, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) return FALSE;
+    wchar_t *last_slash = wcsrchr(exe_path, L'\\');
+    if (!last_slash) return FALSE;
+    *last_slash = L'\0';
+    if (swprintf_s(g_runtime_path, MAX_PATH, L"%ls\\FixedRuntime", exe_path) < 0) return FALSE;
+    wchar_t runtime_exe[MAX_PATH];
+    if (swprintf_s(runtime_exe, MAX_PATH, L"%ls\\msedgewebview2.exe", g_runtime_path) < 0) return FALSE;
+    DWORD attributes = GetFileAttributesW(runtime_exe);
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
 
-    if ((INT_PTR)result <= 32) {
-        MessageBoxW(owner,
-            L"KQPS could not open the school portal. Check your internet connection and make sure a default web browser is configured.",
+static void start_webview(void)
+{
+    wchar_t local_app_data[MAX_PATH] = { 0 };
+    DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", local_app_data, MAX_PATH);
+    if (length > 0 && length < MAX_PATH) {
+        wchar_t parent[MAX_PATH];
+        if (swprintf_s(parent, MAX_PATH, L"%ls\\KQPS", local_app_data) >= 0) {
+            CreateDirectoryW(parent, NULL);
+            if (swprintf_s(g_user_data, MAX_PATH, L"%ls\\WebView2", parent) >= 0)
+                CreateDirectoryW(g_user_data, NULL);
+        }
+    }
+
+    if (!build_runtime_path()) {
+        MessageBoxW(g_hwnd,
+            L"The KQPS browser components are missing. Extract the complete KQPS package and try again.",
+            L"KQPS", MB_OK | MB_ICONERROR);
+        return;
+    }
+
+    HRESULT hr = KQPS_WebView2_Initialize(
+        g_hwnd, g_runtime_path, g_user_data[0] ? g_user_data : NULL);
+    if (FAILED(hr)) {
+        MessageBoxW(g_hwnd,
+            L"KQPS could not initialise its embedded browser. Please try again.",
             L"KQPS", MB_OK | MB_ICONERROR);
     }
 }
@@ -24,41 +59,15 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
 {
     switch (message) {
     case WM_CREATE:
-        CreateWindowExW(0, L"STATIC",
-            L"Kabale Quality Primary School",
-            WS_CHILD | WS_VISIBLE,
-            28, 28, 440, 32, hwnd, NULL,
-            (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE), NULL);
-
-        CreateWindowExW(0, L"STATIC",
-            L"The KQPS portal opens in your computer's default web browser.\n"
-            L"No additional browser runtime or software installation is required.",
-            WS_CHILD | WS_VISIBLE,
-            28, 72, 460, 54, hwnd, NULL,
-            (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE), NULL);
-
-        CreateWindowExW(0, L"BUTTON", L"Open KQPS Portal",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-            28, 145, 180, 38, hwnd, (HMENU)(INT_PTR)ID_OPEN_PORTAL,
-            (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE), NULL);
-
-        CreateWindowExW(0, L"STATIC",
-            L"Version: " APP_VERSION L" | Developed by EDITEK SOLUTIONS",
-            WS_CHILD | WS_VISIBLE,
-            28, 205, 460, 22, hwnd, NULL,
-            (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE), NULL);
-
-        open_portal(hwnd);
+        g_hwnd = hwnd;
+        start_webview();
         return 0;
-
-    case WM_COMMAND:
-        if (LOWORD(wparam) == ID_OPEN_PORTAL) {
-            open_portal(hwnd);
-            return 0;
-        }
-        break;
-
+    case WM_SIZE:
+        KQPS_WebView2_Resize(hwnd);
+        return 0;
     case WM_DESTROY:
+        KQPS_WebView2_Close();
+        CoUninitialize();
         PostQuitMessage(0);
         return 0;
     }
@@ -67,13 +76,12 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, int show_command)
 {
-    WNDCLASSEXW wc = { 0 };
-    HWND hwnd;
-    MSG msg;
-
     (void)previous;
     (void)command_line;
+    HRESULT com_hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (FAILED(com_hr)) return 1;
 
+    WNDCLASSEXW wc = { 0 };
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = window_proc;
     wc.hInstance = instance;
@@ -81,20 +89,22 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     wc.hIcon = LoadIconW(NULL, IDI_APPLICATION);
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.lpszClassName = CLASS_NAME;
+    if (!RegisterClassExW(&wc)) {
+        CoUninitialize();
+        return 1;
+    }
 
-    if (!RegisterClassExW(&wc)) return 1;
-
-    hwnd = CreateWindowExW(
-        0, CLASS_NAME, APP_TITLE,
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        CW_USEDEFAULT, CW_USEDEFAULT, 540, 300,
+    HWND hwnd = CreateWindowExW(0, CLASS_NAME, APP_TITLE,
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1180, 760,
         NULL, NULL, instance, NULL);
-
-    if (!hwnd) return 1;
+    if (!hwnd) {
+        CoUninitialize();
+        return 1;
+    }
 
     ShowWindow(hwnd, show_command);
     UpdateWindow(hwnd);
-
+    MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
