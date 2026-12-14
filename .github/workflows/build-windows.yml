@@ -45,6 +45,7 @@ jobs:
           if (!$magickExe) { throw "ImageMagick executable was not found" }
           & $magickExe -background none "assets/kqps_icon.svg" -define icon:auto-resize=256,128,64,48,32,16 "src/KQPS.ico"
           if (!(Test-Path "src/KQPS.ico")) { throw "KQPS.ico was not generated" }
+      - name: Configure CMake
         run: cmake -S . -B build -A ${{ matrix.cmake_arch }}
 
       - name: Build KQPS
