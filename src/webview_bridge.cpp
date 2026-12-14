@@ -12,15 +12,24 @@ static ComPtr<ICoreWebView2Environment> g_environment;
 static ComPtr<ICoreWebView2Controller> g_controller;
 static ComPtr<ICoreWebView2> g_webview;
 
+extern "C" BOOL KQPS_WebView2_IsRuntimeAvailable(void)
+{
+    LPWSTR version = nullptr;
+    HRESULT hr = GetAvailableCoreWebView2BrowserVersionString(nullptr, &version);
+    BOOL available = SUCCEEDED(hr) && version != nullptr && version[0] != L'\\0';
+    if (version) CoTaskMemFree(version);
+    return available;
+}
+
 static void show_error(HWND window, HRESULT error)
 {
     wchar_t message[768];
     swprintf_s(message, 768,
-        L"KQPS needs Microsoft Edge WebView2 Runtime to display the school portal.\n\n"
-        L"Install the Microsoft Edge WebView2 Runtime, then reopen KQPS.\n\n"
+        L"KQPS could not create its embedded web view.\n\n"
+        L"WebView2 returned an error during startup.\n"
         L"Error code: 0x%08lX",
         (unsigned long)error);
-    MessageBoxW(window, message, L"KQPS - WebView2 required", MB_OK | MB_ICONERROR);
+    MessageBoxW(window, message, L"KQPS startup error", MB_OK | MB_ICONERROR);
 }
 
 extern "C" HRESULT KQPS_WebView2_Initialize(HWND window, LPCWSTR runtime_folder, LPCWSTR user_data_folder)
