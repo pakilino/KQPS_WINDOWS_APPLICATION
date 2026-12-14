@@ -51,7 +51,7 @@ add_library(kqps_sciter STATIC src/sciter_bridge.cpp)
 target_compile_features(kqps_sciter PRIVATE cxx_std_14)
 target_compile_definitions(kqps_sciter PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
 target_include_directories(kqps_sciter PRIVATE "${SCITER_INCLUDE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(kqps_sciter PRIVATE user32 gdi32)
+target_link_libraries(kqps_sciter PRIVATE user32 gdi32 wininet)
 
 add_executable(KQPS WIN32 src/main.c)
 target_compile_features(KQPS PRIVATE c_std_11)
