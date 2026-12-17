@@ -65,15 +65,23 @@ static void paint_loading(HWND hwnd)
     RECT client; GetClientRect(hwnd, &client);
 
     RECT header = { client.left, client.top, client.right, client.top + HEADER_HEIGHT };
-    HBRUSH header_brush = CreateSolidBrush(RGB(22, 54, 92));
+    // White application toolbar; use the same IDI_KQPS resource as the
+    // Windows launcher icon so the branding is identical in both places.
+    HBRUSH header_brush = CreateSolidBrush(RGB(255, 255, 255));
     FillRect(dc, &header, header_brush);
     DeleteObject(header_brush);
+    HPEN divider_pen = CreatePen(PS_SOLID, 1, RGB(225, 230, 236));
+    HPEN previous_pen = (HPEN)SelectObject(dc, divider_pen);
+    MoveToEx(dc, header.left, header.bottom - 1, NULL);
+    LineTo(dc, header.right, header.bottom - 1);
+    SelectObject(dc, previous_pen);
+    DeleteObject(divider_pen);
 
     if (g_header_icon) {
         DrawIconEx(dc, 18, 16, g_header_icon, 32, 32, 0, NULL, DI_NORMAL);
     }
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(255, 255, 255));
+    SetTextColor(dc, RGB(22, 54, 92));
     HFONT header_font = CreateFontW(19, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH, L"Segoe UI");
