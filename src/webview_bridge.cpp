@@ -19,6 +19,121 @@ static bool g_page_ready = false;
 static bool g_check_pending = false;
 static EventRegistrationToken g_navigation_token = {};
 
+static const wchar_t *KQPS_NAV_HELP_SCRIPT = LR"JS(
+(() => {
+  if (window !== window.top || window.__kqpsNavHelpInstalled) return;
+  window.__kqpsNavHelpInstalled = true;
+
+  const descriptions = {
+    dashboard: "View the school's summary, important activities and management information.",
+    students: "Find learner records and manage student information.",
+    learners: "Find learner records and manage student information.",
+    classes: "View classes, class lists and class-related assignments.",
+    attendance: "Record, review and monitor learner attendance.",
+    assessments: "Manage tests, assessments and examination activities.",
+    "assessments & reports": "Manage learner assessments and access academic reports.",
+    "weekly tests": "Create, manage and review weekly tests and their results.",
+    results: "Enter, review, analyse and publish learner results.",
+    reports: "Generate and view academic, financial and administrative reports.",
+    finance: "Manage school fees, balances, receipts and financial records.",
+    fees: "View learner fee balances, invoices and payment records.",
+    payments: "Review and reconcile payments and transaction records.",
+    staff: "View and manage teacher and staff information.",
+    teachers: "Manage teacher information, assignments and class responsibilities.",
+    subjects: "Manage academic subjects and subject allocations.",
+    "academic subjects": "View and manage subjects offered by the school.",
+    timetable: "View and manage class and teacher timetables.",
+    admissions: "Register new learners and manage admission records.",
+    parents: "View parent or guardian information and communication records.",
+    settings: "Configure available system preferences and administrative options.",
+    "school settings": "Manage the school's configuration and core information.",
+    library: "Manage library books, borrowing and returns.",
+    inventory: "Track school supplies, stock and inventory records.",
+    "student registration": "Register new learners and maintain admission information.",
+    "class teachers": "Access class-teacher tools for learner records, attendance and class oversight."
+  };
+
+  const clean = value => (value || "").replace(/\s+/g, " ").trim();
+  const getLabel = el => clean(el.getAttribute("aria-label") || el.innerText || el.textContent || el.getAttribute("title")).slice(0, 90);
+  const describe = el => {
+    const label = getLabel(el);
+    const key = label.toLowerCase().replace(/[›»]+$/g, "").trim();
+    if (descriptions[key]) return descriptions[key];
+    const supplied = clean(el.getAttribute("aria-description") || el.getAttribute("data-description") || el.getAttribute("data-tooltip"));
+    if (supplied && !/^https?:\/\//i.test(supplied)) return supplied;
+    const title = clean(el.getAttribute("title"));
+    if (title && !/^https?:\/\//i.test(title) && !/^(https?:\/\/|www\.)/i.test(title)) return title;
+    if (!label) return "Open this navigation option.";
+    return "Open the " + label + " area to view its available options and related information.";
+  };
+
+  const selector = "nav a, nav button, aside a, aside button, [role='navigation'] a, [role='navigation'] button, [role='menu'] [role='menuitem'], [role='menubar'] [role='menuitem'], .sidebar a, .sidebar button, .navigation a, .navigation button, .nav-menu a, .nav-menu button";
+  let tooltip;
+  let active;
+
+  const ensureTooltip = () => {
+    if (tooltip) return tooltip;
+    tooltip = document.createElement("div");
+    tooltip.id = "kqps-navigation-help";
+    tooltip.setAttribute("role", "tooltip");
+    Object.assign(tooltip.style, {
+      position: "fixed", zIndex: "2147483647", display: "none",
+      maxWidth: "300px", padding: "9px 12px", borderRadius: "6px",
+      background: "#172b45", color: "#fff", font: "13px/1.45 Segoe UI, Arial, sans-serif",
+      boxShadow: "0 4px 14px rgba(0,0,0,.24)", pointerEvents: "none",
+      whiteSpace: "normal"
+    });
+    document.documentElement.appendChild(tooltip);
+    return tooltip;
+  };
+
+  const show = (el, x, y) => {
+    if (!el || !el.matches(selector)) return;
+    const tip = ensureTooltip();
+    active = el;
+    tip.textContent = describe(el);
+    tip.style.display = "block";
+    const rect = el.getBoundingClientRect();
+    const left = Math.max(8, Math.min((x == null ? rect.left : x) + 12, window.innerWidth - 316));
+    const top = Math.max(8, Math.min((y == null ? rect.bottom : y) + 8, window.innerHeight - 90));
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  };
+  const hide = () => {
+    if (tooltip) tooltip.style.display = "none";
+    active = null;
+  };
+
+  document.addEventListener("pointerover", e => {
+    const el = e.target && e.target.closest ? e.target.closest(selector) : null;
+    if (el) show(el, e.clientX, e.clientY);
+  }, true);
+  document.addEventListener("pointermove", e => {
+    if (active && tooltip && tooltip.style.display !== "none") {
+      const left = Math.max(8, Math.min(e.clientX + 12, window.innerWidth - 316));
+      const top = Math.max(8, Math.min(e.clientY + 14, window.innerHeight - 90));
+      tooltip.style.left = left + "px";
+      tooltip.style.top = top + "px";
+    }
+  }, true);
+  document.addEventListener("pointerout", e => {
+    if (active && (!e.relatedTarget || !active.contains(e.relatedTarget))) hide();
+  }, true);
+  document.addEventListener("focusin", e => {
+    const el = e.target && e.target.closest ? e.target.closest(selector) : null;
+    if (el) show(el);
+  }, true);
+  document.addEventListener("focusout", hide, true);
+  document.addEventListener("click", hide, true);
+  document.addEventListener("touchstart", e => {
+    const el = e.target && e.target.closest ? e.target.closest(selector) : null;
+    if (el) show(el);
+    else hide();
+  }, {capture:true, passive:true});
+  window.addEventListener("scroll", hide, true);
+})();
+)JS";
+
 static void set_page_ready(bool ready)
 {
     g_page_ready = ready;
@@ -101,6 +216,16 @@ extern "C" HRESULT KQPS_WebView2_Initialize(HWND window, LPCWSTR runtime_folder,
                             g_controller = controller;
                             HRESULT hr = g_controller->get_CoreWebView2(&g_webview);
                             if (FAILED(hr) || !g_webview) { show_error(window, FAILED(hr) ? hr : E_FAIL); return S_OK; }
+
+                            // Hide WebView2's browser-style status bar so hovered links never expose URLs.
+                            ComPtr<ICoreWebView2Settings> settings;
+                            if (SUCCEEDED(g_webview->get_Settings(&settings)) && settings) {
+                                settings->put_IsStatusBarEnabled(FALSE);
+                            }
+
+                            // Add helpful navigation descriptions before the portal's scripts and UI load.
+                            g_webview->AddScriptToExecuteOnDocumentCreated(KQPS_NAV_HELP_SCRIPT, nullptr);
+
                             RECT bounds; GetClientRect(window, &bounds);
                             bounds.top += HEADER_HEIGHT;
                             g_controller->put_Bounds(bounds);
