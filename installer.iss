@@ -18,6 +18,7 @@ WizardStyle=modern
 SetupIconFile=src\\KQPS.ico
 PrivilegesRequired=admin
 UninstallDisplayName=KQPS
+UninstallDisplayIcon={app}\KQPS.exe
 
 #if BuildArch == "x64"
 ArchitecturesAllowed=x64
