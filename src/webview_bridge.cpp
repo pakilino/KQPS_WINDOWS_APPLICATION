@@ -87,17 +87,27 @@ static const wchar_t *KQPS_NAV_HELP_SCRIPT = LR"JS(
     return tooltip;
   };
 
-  const show = (el, x, y) => {
+  const positionTooltipLeft = () => {
+    if (!active || !tooltip) return;
+    const rect = active.getBoundingClientRect();
+    const tipRect = tooltip.getBoundingClientRect();
+    // Keep the explanation on the LEFT side of the hovered menu item.
+    const left = Math.max(8, rect.left - tipRect.width - 10);
+    const top = Math.max(8, Math.min(
+      rect.top + (rect.height - tipRect.height) / 2,
+      window.innerHeight - tipRect.height - 8
+    ));
+    tooltip.style.left = left + "px";
+    tooltip.style.top = top + "px";
+  };
+
+  const show = el => {
     if (!el || !el.matches(selector)) return;
     const tip = ensureTooltip();
     active = el;
     tip.textContent = describe(el);
     tip.style.display = "block";
-    const rect = el.getBoundingClientRect();
-    const left = Math.max(8, Math.min((x == null ? rect.left : x) + 12, window.innerWidth - 316));
-    const top = Math.max(8, Math.min((y == null ? rect.bottom : y) + 8, window.innerHeight - 90));
-    tip.style.left = left + "px";
-    tip.style.top = top + "px";
+    positionTooltipLeft();
   };
   const hide = () => {
     if (tooltip) tooltip.style.display = "none";
@@ -106,15 +116,7 @@ static const wchar_t *KQPS_NAV_HELP_SCRIPT = LR"JS(
 
   document.addEventListener("pointerover", e => {
     const el = e.target && e.target.closest ? e.target.closest(selector) : null;
-    if (el) show(el, e.clientX, e.clientY);
-  }, true);
-  document.addEventListener("pointermove", e => {
-    if (active && tooltip && tooltip.style.display !== "none") {
-      const left = Math.max(8, Math.min(e.clientX + 12, window.innerWidth - 316));
-      const top = Math.max(8, Math.min(e.clientY + 14, window.innerHeight - 90));
-      tooltip.style.left = left + "px";
-      tooltip.style.top = top + "px";
-    }
+    if (el) show(el);
   }, true);
   document.addEventListener("pointerout", e => {
     if (active && (!e.relatedTarget || !active.contains(e.relatedTarget))) hide();
