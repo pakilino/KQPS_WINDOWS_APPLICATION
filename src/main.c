@@ -82,14 +82,28 @@ static void paint_loading(HWND hwnd)
     }
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, RGB(22, 54, 92));
-    HFONT header_font = CreateFontW(19, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-        DEFAULT_PITCH, L"Segoe UI");
-    HFONT previous_font = (HFONT)SelectObject(dc, header_font);
     RECT title_rect = { 64, 0, client.right - 16, HEADER_HEIGHT };
-    DrawTextW(dc, APP_TITLE, -1, &title_rect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
-    SelectObject(dc, previous_font);
-    DeleteObject(header_font);
+    // Fit the complete application name into the toolbar; never replace its
+    // ending with an ellipsis. The window also enforces a sensible minimum width.
+    HFONT header_font = NULL;
+    HFONT previous_font = NULL;
+    for (int font_size = 19; font_size >= 12; --font_size) {
+        header_font = CreateFontW(font_size, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+            DEFAULT_PITCH, L"Segoe UI");
+        previous_font = (HFONT)SelectObject(dc, header_font);
+        SIZE title_size = { 0, 0 };
+        GetTextExtentPoint32W(dc, APP_TITLE, (int)wcslen(APP_TITLE), &title_size);
+        if (title_size.cx <= title_rect.right - title_rect.left) break;
+        SelectObject(dc, previous_font);
+        DeleteObject(header_font);
+        header_font = NULL;
+    }
+    if (header_font) {
+        DrawTextW(dc, APP_TITLE, -1, &title_rect, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+        SelectObject(dc, previous_font);
+        DeleteObject(header_font);
+    }
 
     if (!KQPS_WebView2_IsPageReady()) {
         RECT content = { client.left, HEADER_HEIGHT, client.right, client.bottom };
@@ -128,6 +142,13 @@ static void paint_loading(HWND hwnd)
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message) {
+    case WM_GETMINMAXINFO: {
+        MINMAXINFO *limits = (MINMAXINFO *)lparam;
+        // Keep enough horizontal room for the full toolbar title and icon.
+        limits->ptMinTrackSize.x = 900;
+        limits->ptMinTrackSize.y = 500;
+        return 0;
+    }
     case WM_CREATE:
         g_hwnd = hwnd;
         start_webview();
