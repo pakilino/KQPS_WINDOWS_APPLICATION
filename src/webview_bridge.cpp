@@ -87,12 +87,15 @@ static const wchar_t *KQPS_NAV_HELP_SCRIPT = LR"JS(
     return tooltip;
   };
 
-  const positionTooltipLeft = () => {
+  const positionTooltipRight = () => {
     if (!active || !tooltip) return;
     const rect = active.getBoundingClientRect();
     const tipRect = tooltip.getBoundingClientRect();
-    // Keep the explanation on the LEFT side of the hovered menu item.
-    const left = Math.max(8, rect.left - tipRect.width - 10);
+    // Keep the explanation on the RIGHT side of the hovered menu item.
+    const left = Math.max(8, Math.min(
+      rect.right + 10,
+      window.innerWidth - tipRect.width - 8
+    ));
     const top = Math.max(8, Math.min(
       rect.top + (rect.height - tipRect.height) / 2,
       window.innerHeight - tipRect.height - 8
@@ -107,7 +110,7 @@ static const wchar_t *KQPS_NAV_HELP_SCRIPT = LR"JS(
     active = el;
     tip.textContent = describe(el);
     tip.style.display = "block";
-    positionTooltipLeft();
+    positionTooltipRight();
   };
   const hide = () => {
     if (tooltip) tooltip.style.display = "none";
